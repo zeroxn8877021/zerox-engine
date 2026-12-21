@@ -15,3 +15,6 @@ Aage, ek ek karke:
 6. GitHub Actions Android build (APK)
 
 Paras ka faisla (2026-12-22): Supabase abhi nahi. Naya project format .zex hoga, nayi scripting .zx hogi.
+
+Paras confirm (2026-12-22): splash se lekar A to Z sab Zex wala hoga, dikhne mein koi Godot reference nahi.
+Note: LICENSE file aur copyright notice kanoonan rakhna padega (MIT shart), wo user ko dikhne wala branding nahi hai.
