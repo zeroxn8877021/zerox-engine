@@ -18,3 +18,9 @@ Paras ka faisla (2026-12-22): Supabase abhi nahi. Naya project format .zex hoga,
 
 Paras confirm (2026-12-22): splash se lekar A to Z sab Zex wala hoga, dikhne mein koi Godot reference nahi.
 Note: LICENSE file aur copyright notice kanoonan rakhna padega (MIT shart), wo user ko dikhne wala branding nahi hai.
+
+Block Scripting (Paras ka apna asset, Z Block Scripting 1.0.0, MIT):
+- Engine ke andar built-in hoga, alag se install nahi
+- Drag-and-drop blocks, 87 blocks, live code preview
+- Blocks se .zx script banege
+- Asset: https://godotengine.org/asset-library/asset/5589
