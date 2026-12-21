@@ -1,6 +1,8 @@
 name: Zex Engine Android APK
 on:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -29,3 +31,9 @@ jobs:
           name: zex-engine-apk
           path: '**/*.apk'
           if-no-files-found: warn
+      - name: Release APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK=$(find . -name "*.apk" | head -1)
+          gh release create zex-v4.7 "$APK" --title "Zex Engine 4.7" --notes "Zex Engine Android APK" || gh release upload zex-v4.7 "$APK" --clobber
