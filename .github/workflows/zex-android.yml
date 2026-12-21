@@ -1,0 +1,27 @@
+name: Zex Engine Android APK
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Install SCons
+        run: pip install scons
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build Zex Engine editor Android
+        run: scons platform=android target=editor arch=arm64 -j4
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: zex-engine-apk
+          path: bin/*.apk
+          if-no-files-found: warn
