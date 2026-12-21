@@ -19,11 +19,13 @@ jobs:
           java-version: '17'
       - name: Build Zex Engine editor Android
         run: scons platform=android target=editor arch=arm64 generate_apk=yes -j4
+      - name: Find APKs
+        run: find . -name "*.apk" -print
       - name: List bin
         run: ls -la bin/ || true
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: zex-engine-apk
-          path: bin/*.apk
+          path: '**/*.apk'
           if-no-files-found: warn
