@@ -1,11 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <rect width="256" height="256" rx="48" fill="#0a0a12"/>
-  <defs>
-    <linearGradient id="z" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#e8f4ff"/>
-      <stop offset="0.5" stop-color="#7fb2ff"/>
-      <stop offset="1" stop-color="#1e6bff"/>
-    </linearGradient>
-  </defs>
-  <path d="M48 44 H208 L96 172 H208 V212 H48 L160 84 H48 Z" fill="url(#z)"/>
+  <circle cx="128" cy="128" r="124" fill="#000000"/>
+  <path d="M62 58 H194 L104 170 H194 V198 H62 L152 86 H62 Z" fill="#ffffff"/>
 </svg>
