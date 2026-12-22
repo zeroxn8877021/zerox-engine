@@ -58,7 +58,8 @@ void EditorAbout::_notification(int p_what) {
 		case NOTIFICATION_TRANSLATION_CHANGED: {
 			_about_text_label->set_text(
 					String(U"© 2014-present ") + TTR("Godot Engine contributors") + ".\n" +
-					String(U"© 2007-2014 Juan Linietsky, Ariel Manzur.\n"));
+					String(U"© 2007-2014 Juan Linietsky, Ariel Manzur.\n") +
+					"Zex Engine by Paras Sharma, Zex Studio.\nBased on Godot Engine (MIT license).");
 
 			_project_manager_label->set_text(TTR("Project Manager", "Job Title"));
 
@@ -211,7 +212,7 @@ Label *EditorAbout::_create_section(Control *p_parent, const String &p_name, con
 }
 
 EditorAbout::EditorAbout() {
-	set_title(TTRC("Thanks from the Godot community!"));
+	set_title(TTRC("Zex Engine by Paras Sharma (Zex Studio)"));
 	set_hide_on_ok(true);
 
 	VBoxContainer *vbc = memnew(VBoxContainer);
