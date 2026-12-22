@@ -19,6 +19,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Zex branding (splash + icons)
+        run: |
+          pip install pillow
+          python3 tools/zex/make_branding.py
       - name: Build Zex Engine editor Android
         run: scons platform=android target=editor arch=arm64 generate_apk=yes -j4
       - name: Find APKs
