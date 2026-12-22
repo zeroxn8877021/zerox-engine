@@ -127,7 +127,7 @@ void EditorAssetLibraryItem::_asset_clicked() {
 }
 
 void EditorAssetLibraryItem::_author_clicked() {
-	OS::get_singleton()->shell_open("https://store.godotengine.org/publisher/" + author_id.uri_encode() + "/");
+	OS::get_singleton()->shell_open("https://sketchfab.com/");
 }
 
 void EditorAssetLibraryItem::_license_clicked() {
@@ -1625,7 +1625,7 @@ void EditorAssetLibrary::_api_request(const String &p_request, RequestType p_req
 	}
 
 	if (loading_blocked) {
-		_set_library_message_with_action(TTRC("The Asset Store requires an online connection and involves sending data over the internet."), TTRC("Go Online"), callable_mp(this, &EditorAssetLibrary::_force_online_mode));
+		_set_library_message_with_action(TTRC("The Zex Asset Store (Sketchfab) requires an online connection and involves sending data over the internet."), TTRC("Go Online"), callable_mp(this, &EditorAssetLibrary::_force_online_mode));
 		return;
 	}
 
@@ -2104,6 +2104,12 @@ void EditorAssetLibrary::_force_online_mode() {
 	EditorSettings::get_singleton()->save();
 }
 
+void EditorAssetLibrary::_open_sketchfab() {
+	// Sketchfab ka API is library jaisa nahi hai, isliye Zex Asset Store
+	// se seedha browser mein Sketchfab khulta hai.
+	OS::get_singleton()->shell_open("https://sketchfab.com/");
+}
+
 void EditorAssetLibrary::_bind_methods() {
 	ADD_SIGNAL(MethodInfo("install_asset", PropertyInfo(Variant::STRING, "zip_path"), PropertyInfo(Variant::STRING, "name")));
 }
@@ -2153,9 +2159,16 @@ EditorAssetLibrary::EditorAssetLibrary(bool p_templates_only) {
 	search_hb->add_child(plugins);
 	plugins->connect(SceneStringName(pressed), callable_mp(this, &EditorAssetLibrary::_manage_plugins));
 
+	Button *sketchfab = memnew(Button);
+	sketchfab->set_text(TTRC("Open Sketchfab"));
+	sketchfab->set_tooltip_text(TTRC("Open Sketchfab (https://sketchfab.com/) in your browser."));
+	search_hb->add_child(sketchfab);
+	sketchfab->connect(SceneStringName(pressed), callable_mp(this, &EditorAssetLibrary::_open_sketchfab));
+
 	if (p_templates_only) {
 		open_asset->hide();
 		plugins->hide();
+		sketchfab->hide();
 	}
 
 	HBoxContainer *search_hb2 = memnew(HBoxContainer);

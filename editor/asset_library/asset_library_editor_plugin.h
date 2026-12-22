@@ -294,6 +294,7 @@ class EditorAssetLibrary : public PanelContainer {
 	bool loading_blocked = false;
 
 	void _force_online_mode();
+	void _open_sketchfab();
 
 	LocalVector<bool> licenses_toggled;
 	bool licenses_all_toggled = true;
