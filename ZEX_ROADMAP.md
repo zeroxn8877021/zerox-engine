@@ -24,3 +24,8 @@ Block Scripting (Paras ka apna asset, Z Block Scripting 1.0.0, MIT):
 - Drag-and-drop blocks, 87 blocks, live code preview
 - Blocks se .zx script banege
 - Asset: https://godotengine.org/asset-library/asset/5589
+
+Zex AI Agent + MCP bridge (2026-12-22):
+- Editor plugin addons/zex_ai_agent: "Zex AI" dock panel, dark red velvet. User apni custom API key (local config mein save, hardcode nahi) aur configurable OpenAI-compatible endpoint/model se AI se chat kar sakta hai; jawab ke code block se .zx script save hoti hai. Plugin Project Settings → Plugins se enable karna padega.
+- MCP bridge pehla hissa: tools/zex/zex_mcp_bridge.py, stdio JSON-RPC MCP server, sirf padhne wale tools (project info, files list, script padhna).
+- Supabase login/sign-in/onboarding abhi NAHI daala gaya. Ye baad mein aayega, jab Paras bole. Abhi koi Supabase code nahi hai.
