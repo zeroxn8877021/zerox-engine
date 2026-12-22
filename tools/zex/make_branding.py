@@ -21,6 +21,15 @@ v4: theme preset naam "Godot 2/Godot 3" -> "Zex Classic/Zex Modern", bacha
 hua visible "Godot Engine" naam/website cleanup (LICENSE/AUTHORS nahi
 chhoota), app naam se "(debug)" suffix hatao, aur Zex addons (Z Block
 Scripting, Touch Controls, AI Agent) APK assets ke andar ship karo.
+
+v5 fix (run #14 verify fail): app naam phir bhi "Zex Engine (debug)" tha,
+kyunki "(debug)" kisi string mein nahi hai - ye editor/build.gradle mein
+manifestPlaceholders editorBuildSuffix: " (debug)" se judta hai, aur
+.gradle files jaan-bujh kar scan se bahar hain. Ab sirf wohi ek exact
+line badalti hai. Saath mein theme preset ki comma-list
+("Zex Velvet,Default,Breeze Dark,Godot 2,Godot 3,...") aur docs/
+contributing subdomain links bhi Zex ho jate hain - quoted "Godot 2"
+wala replacement comma-list ko chhoota hi nahi tha.
 """
 import os
 import shutil
@@ -203,6 +212,10 @@ TEXT_REPLACEMENTS = [
     ("Godot Engine logo", "Zex Engine logo"),
     ("https://godotengine.org", "https://github.com/zeroxn8877021/zerox-engine"),
     ("http://godotengine.org", "https://github.com/zeroxn8877021/zerox-engine"),
+    # Docs/contributing subdomain bhi Zex repo par (sirf pura URL badalta
+    # hai, package naam org.godotengine ko haath nahi lagta).
+    ("https://docs.godotengine.org", "https://github.com/zeroxn8877021/zerox-engine"),
+    ("https://contributing.godotengine.org", "https://github.com/zeroxn8877021/zerox-engine"),
     # NOTE: bare "godotengine.org" kabhi mat badlo - ye Android package
     # naam (org.godotengine.editor) aur Maven dependency
     # (org.godotengine:godot-...) mein hai, badalne se Gradle build toot jata hai.
@@ -211,6 +224,12 @@ TEXT_REPLACEMENTS = [
     # badalta hai, kyunki pura editor folder scan hota hai).
     ('"Godot 2"', '"Zex Classic"'),
     ('"Godot 3"', '"Zex Modern"'),
+    # Settings dropdown ki comma-list mein naam bina quotes ke hain
+    # ("Zex Velvet,Default,Breeze Dark,Godot 2,Godot 3,Gray,..."), isliye
+    # upar wala quoted replacement use chhoota hi nahi tha (run #14).
+    ("Godot 2,Godot 3", "Zex Classic,Zex Modern"),
+    ("Default,Godot 2,Custom", "Default,Zex Classic,Custom"),
+    ("'Godot 2'", "'Zex Classic'"),
     # Bacha hua visible "Godot Engine" naam (class naam GodotEngine ko
     # haath nahi lagta, usme space nahi hai). LICENSE/AUTHORS alag se bache
     # hue hain, copyright notice waisa hi rehta hai.
@@ -277,6 +296,42 @@ def ship_zex_addons():
     return count
 
 
+def fix_app_name_suffix():
+    """App naam seedha "Zex Engine" rakho, " (debug)" suffix hatao.
+
+    Run #14 mein APK ka naam "Zex Engine (debug)" nikla: suffix kisi
+    string resource mein nahi, editor/build.gradle ke debug buildType
+    mein manifestPlaceholders editorBuildSuffix: " (debug)" se judta
+    hai. .gradle files aam scan se bahar hain (package naam/dependency
+    tootne ka dar), isliye yahan sirf wohi ek exact line badalti hai,
+    aur kuch nahi. Line na mile aur suffix pehle se khaali bhi na ho
+    to build fail karo, taaki galat naam chup-chaap ship na ho.
+    """
+    path = os.path.join(ROOT, "platform/android/java/editor/build.gradle")
+    if not os.path.isfile(path):
+        print("ERROR: editor/build.gradle nahi mila, app naam verify "
+              "nahi ho sakta.", file=sys.stderr)
+        sys.exit(1)
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    old_lines = ('editorBuildSuffix: " (debug)"',
+                 'editorBuildSuffix: " (release)"')
+    new = 'editorBuildSuffix: ""'
+    changed = [old for old in old_lines if old in text]
+    if changed:
+        for old in changed:
+            text = text.replace(old, new)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        print("app naam suffix hataya:", ", ".join(changed))
+    elif new in text:
+        print("app naam suffix pehle se khaali hai")
+    else:
+        print("ERROR: editorBuildSuffix line nahi mili, app naam mein "
+              "(debug) reh sakta hai.", file=sys.stderr)
+        sys.exit(1)
+
+
 def main():
     save(splash(), "main/splash.png")
     save(logo(512), "main/app_icon.png")
@@ -285,6 +340,7 @@ def main():
     vr = replace_vr_splash()
     recolour_editor_icons()
     clean_visible_names()
+    fix_app_name_suffix()
     ship_zex_addons()
     print("android icon/splash images replaced:", android, "| vr_splash:", vr)
     if android < 10:
