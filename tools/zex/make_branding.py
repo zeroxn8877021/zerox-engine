@@ -203,8 +203,9 @@ TEXT_REPLACEMENTS = [
     ("Godot Engine logo", "Zex Engine logo"),
     ("https://godotengine.org", "https://github.com/zeroxn8877021/zerox-engine"),
     ("http://godotengine.org", "https://github.com/zeroxn8877021/zerox-engine"),
-    ("docs.godotengine.org", "github.com/zeroxn8877021/zerox-engine"),
-    ("godotengine.org", "github.com/zeroxn8877021/zerox-engine"),
+    # NOTE: bare "godotengine.org" kabhi mat badlo - ye Android package
+    # naam (org.godotengine.editor) aur Maven dependency
+    # (org.godotengine:godot-...) mein hai, badalne se Gradle build toot jata hai.
     ("Unable to set up the Godot Engine!", "Unable to set up Zex Engine!"),
     # Theme preset naam bhi Zex (definition + settings dono jagah ek saath
     # badalta hai, kyunki pura editor folder scan hota hai).
@@ -229,8 +230,9 @@ def clean_visible_names():
             continue
         for base, _dirs, files in os.walk(root):
             for name in files:
-                if not name.endswith((".cpp", ".h", ".py", ".xml", ".txt",
-                                         ".gradle", ".kt", ".java")):
+                # .gradle/.kt/.java mat chhedo: unme package naam aur
+                # dependency coordinates hain, text badalne se build tootega.
+                if not name.endswith((".cpp", ".h", ".py", ".xml", ".txt")):
                     continue
                 if name.upper().startswith(("LICENSE", "AUTHORS", "COPYRIGHT")):
                     continue
