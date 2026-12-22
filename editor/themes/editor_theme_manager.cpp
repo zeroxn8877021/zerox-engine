@@ -296,7 +296,7 @@ EditorThemeManager::ThemeConfiguration EditorThemeManager::_create_theme_config(
 		Color system_accent_color = display_server->get_accent_color();
 
 		if (follow_system_theme) {
-			String dark_theme = "Default";
+			String dark_theme = "Zex Velvet";
 			String light_theme = "Light";
 
 			config.preset = light_theme; // Assume light theme if we can't detect system theme attributes.
@@ -324,8 +324,12 @@ EditorThemeManager::ThemeConfiguration EditorThemeManager::_create_theme_config(
 
 			// Please use alphabetical order if you're adding a new color preset here.
 			if (config.preset == "Zex Velvet") {
+				// Zex dark red velvet: deep base, bright velvet accent.
+				// Base matches the editor_settings.cpp default (#1a0508)
+				// so first run and re-selecting the preset look the same.
 				preset_accent_color = Color(0.898, 0.22, 0.231); // #e5383b
-				preset_base_color = Color(0.169, 0.039, 0.063); // #2b0a10
+				preset_base_color = Color(0.102, 0.02, 0.031); // #1a0508
+				preset_contrast = 0.3;
 			} else if (config.preset == "Black (OLED)") {
 				preset_accent_color = Color(0.45, 0.75, 1.0);
 				preset_base_color = Color(0, 0, 0);
