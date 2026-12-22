@@ -57,6 +57,7 @@
 #include "editor/themes/editor_scale.h"
 #include "editor/themes/editor_theme_manager.h"
 #include "main/main.h"
+#include "scene/animation/tween.h"
 #include "scene/gui/check_box.h"
 #include "scene/gui/flow_container.h"
 #include "scene/gui/line_edit.h"
@@ -112,6 +113,13 @@ void ProjectManager::_notification(int p_what) {
 			_select_main_view(MAIN_VIEW_PROJECTS);
 			_update_list_placeholder();
 			_titlebar_resized();
+
+			// Zex: smooth fade-in when the Project Manager opens.
+			set_modulate(Color(1, 1, 1, 0));
+			Ref<Tween> fade_tween = create_tween();
+			fade_tween->set_trans(Tween::TRANS_CUBIC);
+			fade_tween->set_ease(Tween::EASE_OUT);
+			fade_tween->tween_property(this, "modulate", Color(1, 1, 1, 1), 0.4);
 		} break;
 
 		case NOTIFICATION_TRANSLATION_CHANGED: {
@@ -324,6 +332,7 @@ Button *ProjectManager::_add_main_view(MainViewTab p_id, const String &p_name, c
 	toggle_button->set_toggle_mode(true);
 	toggle_button->set_button_group(main_view_toggles_group);
 	toggle_button->set_text(p_name);
+	toggle_button->set_custom_minimum_size(Size2(130, 42) * EDSCALE); // Zex: big touch-friendly tabs.
 	toggle_button->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_select_main_view).bind((int)p_id));
 
 	main_view_toggles->add_child(toggle_button);
@@ -373,6 +382,16 @@ void ProjectManager::_select_main_view(int p_id) {
 	main_view_toggle_map[current_main_view]->set_pressed_no_signal(true);
 	main_view_map[current_main_view]->set_visible(true);
 
+	// Zex: animate the incoming view instead of a hard cut.
+	if (is_inside_tree()) {
+		Control *view = main_view_map[current_main_view];
+		view->set_modulate(Color(1, 1, 1, 0));
+		Ref<Tween> view_tween = create_tween();
+		view_tween->set_trans(Tween::TRANS_CUBIC);
+		view_tween->set_ease(Tween::EASE_OUT);
+		view_tween->tween_property(view, "modulate", Color(1, 1, 1, 1), 0.25);
+	}
+
 #ifndef ANDROID_ENABLED
 	if (current_main_view == MAIN_VIEW_PROJECTS && search_box->is_inside_tree()) {
 		// Automatically grab focus when the user moves from the Templates tab
@@ -384,6 +403,27 @@ void ProjectManager::_select_main_view(int p_id) {
 	// The Templates tab's search field is focused on display in the asset
 	// library editor plugin code.
 #endif
+}
+
+void ProjectManager::_title_bar_logo_mouse_entered() {
+	if (!title_bar_logo) {
+		return;
+	}
+	title_bar_logo->set_pivot_offset(title_bar_logo->get_size() * 0.5);
+	Ref<Tween> tween = create_tween();
+	tween->set_trans(Tween::TRANS_BACK);
+	tween->set_ease(Tween::EASE_OUT);
+	tween->tween_property(title_bar_logo, "scale", Vector2(1.12, 1.12), 0.18);
+}
+
+void ProjectManager::_title_bar_logo_mouse_exited() {
+	if (!title_bar_logo) {
+		return;
+	}
+	Ref<Tween> tween = create_tween();
+	tween->set_trans(Tween::TRANS_CUBIC);
+	tween->set_ease(Tween::EASE_OUT);
+	tween->tween_property(title_bar_logo, "scale", Vector2(1, 1), 0.18);
 }
 
 void ProjectManager::_show_about() {
@@ -1450,6 +1490,12 @@ ProjectManager::ProjectManager() {
 	title_bar_logo->set_expand_icon(true);
 		left_hbox->add_child(title_bar_logo);
 		title_bar_logo->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_show_about));
+		title_bar_logo->connect(SceneStringName(mouse_entered), callable_mp(this, &ProjectManager::_title_bar_logo_mouse_entered));
+		title_bar_logo->connect(SceneStringName(mouse_exited), callable_mp(this, &ProjectManager::_title_bar_logo_mouse_exited));
+
+		Label *zex_title = memnew(Label(TTRC("ZEX ENGINE")));
+		zex_title->set_v_size_flags(Control::SIZE_SHRINK_CENTER);
+		left_hbox->add_child(zex_title);
 
 		bool global_menu = !bool(EDITOR_GET("interface/editor/appearance/use_embedded_menu")) && NativeMenu::get_singleton()->has_feature(NativeMenu::FEATURE_GLOBAL_MENU);
 		if (global_menu) {

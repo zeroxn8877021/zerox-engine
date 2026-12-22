@@ -207,8 +207,19 @@ void ThemeModern::populate_shared_styles(const Ref<EditorTheme> &p_theme, Editor
 		p_config.flat_button_pressed_color = _get_base_color(p_config, -2.0, 0.75);
 		p_config.flat_button_hover_pressed_color = _get_base_color(p_config, -2.4, 0.75);
 
-		p_config.shadow_color = Color(0, 0, 0, p_config.dark_theme ? 0.3 : 0.1);
-		p_config.selection_color = p_config.accent_color * Color(1, 1, 1, 0.4);
+		// Zex Velvet: accent-tinted hover/pressed states so controls feel
+		// alive (Unreal-like glow) instead of flat gray.
+		if (p_config.preset == "Zex Velvet" || p_config.preset == "Default") {
+			p_config.button_hover_color = p_config.button_hover_color.lerp(p_config.accent_color, 0.35);
+			p_config.button_pressed_color = p_config.button_pressed_color.lerp(p_config.accent_color, 0.55);
+			p_config.flat_button_hover_color = p_config.flat_button_hover_color.lerp(p_config.accent_color, 0.25);
+			p_config.flat_button_pressed_color = p_config.flat_button_pressed_color.lerp(p_config.accent_color, 0.45);
+			p_config.button_border_hover_color = p_config.accent_color * Color(1, 1, 1, 0.9);
+			p_config.button_border_pressed_color = p_config.accent_color;
+		}
+
+		p_config.shadow_color = Color(0, 0, 0, p_config.dark_theme ? 0.45 : 0.1);
+		p_config.selection_color = p_config.accent_color * Color(1, 1, 1, 0.55);
 		p_config.disabled_border_color = p_config.mono_color.inverted().lerp(p_config.base_color, 0.7);
 		p_config.disabled_bg_color = p_config.mono_color.inverted().lerp(p_config.base_color, 0.9);
 		p_config.separator_color = p_config.dark_theme ? Color(0, 0, 0, 0.4) : Color(0, 0, 0, 0.2);
@@ -287,8 +298,8 @@ void ThemeModern::populate_shared_styles(const Ref<EditorTheme> &p_theme, Editor
 			p_config.button_style->set_content_margin_individual(p_config.base_margin * 2 * EDSCALE, p_config.base_margin * 1.5 * EDSCALE, p_config.base_margin * 2 * EDSCALE, p_config.base_margin * 1.5 * EDSCALE);
 			p_config.button_style->set_bg_color(p_config.button_normal_color);
 			p_config.button_style->set_border_width_all(Math::round(EDSCALE));
-			p_config.button_style->set_shadow_color(p_config.dark_theme ? Color(0, 0, 0, 0.005) : Color(1, 1, 1, 0.005));
-			p_config.button_style->set_shadow_size(Math::ceil(8 * EDSCALE));
+			p_config.button_style->set_shadow_color(p_config.dark_theme ? Color(0, 0, 0, 0.35) : Color(1, 1, 1, 0.005));
+			p_config.button_style->set_shadow_size(Math::ceil(10 * EDSCALE));
 			p_config.button_style->set_shadow_offset(Vector2(0, 4) * EDSCALE);
 			if (p_config.draw_extra_borders) {
 				p_config.button_style->set_border_color(p_config.extra_border_color_1);

@@ -117,6 +117,8 @@ class ProjectManager : public Control {
 	EditorAbout *about_dialog = nullptr;
 
 	void _show_about();
+	void _title_bar_logo_mouse_entered();
+	void _title_bar_logo_mouse_exited();
 	void _open_asset_library_confirmed();
 	void _project_list_menu_option(int p_option);
 
