@@ -119,7 +119,7 @@ void ProjectManager::_notification(int p_what) {
 			Ref<Tween> fade_tween = create_tween();
 			fade_tween->set_trans(Tween::TRANS_CUBIC);
 			fade_tween->set_ease(Tween::EASE_OUT);
-			fade_tween->tween_property(this, "modulate", Color(1, 1, 1, 1), 0.4);
+			fade_tween->tween_property(this, NodePath("modulate"), Color(1, 1, 1, 1), 0.4);
 		} break;
 
 		case NOTIFICATION_TRANSLATION_CHANGED: {
@@ -389,7 +389,7 @@ void ProjectManager::_select_main_view(int p_id) {
 		Ref<Tween> view_tween = create_tween();
 		view_tween->set_trans(Tween::TRANS_CUBIC);
 		view_tween->set_ease(Tween::EASE_OUT);
-		view_tween->tween_property(view, "modulate", Color(1, 1, 1, 1), 0.25);
+		view_tween->tween_property(view, NodePath("modulate"), Color(1, 1, 1, 1), 0.25);
 	}
 
 #ifndef ANDROID_ENABLED
@@ -413,7 +413,7 @@ void ProjectManager::_title_bar_logo_mouse_entered() {
 	Ref<Tween> tween = create_tween();
 	tween->set_trans(Tween::TRANS_BACK);
 	tween->set_ease(Tween::EASE_OUT);
-	tween->tween_property(title_bar_logo, "scale", Vector2(1.12, 1.12), 0.18);
+	tween->tween_property(title_bar_logo, NodePath("scale"), Vector2(1.12, 1.12), 0.18);
 }
 
 void ProjectManager::_title_bar_logo_mouse_exited() {
@@ -423,7 +423,7 @@ void ProjectManager::_title_bar_logo_mouse_exited() {
 	Ref<Tween> tween = create_tween();
 	tween->set_trans(Tween::TRANS_CUBIC);
 	tween->set_ease(Tween::EASE_OUT);
-	tween->tween_property(title_bar_logo, "scale", Vector2(1, 1), 0.18);
+	tween->tween_property(title_bar_logo, NodePath("scale"), Vector2(1, 1), 0.18);
 }
 
 void ProjectManager::_show_about() {
