@@ -192,6 +192,10 @@ String ScriptCreateDialog::_adjust_file_path(const String &p_base_path) const {
 	String file_name = p_base_path.get_file().get_basename();
 	file_name = EditorNode::adjust_script_name_casing(file_name, language->preferred_file_name_casing());
 	String extension = language->get_extension();
+	if (extension == "gd") {
+		// Zex Engine: nayi script ka default extension .zx hai (.gd bhi valid hai).
+		extension = "zx";
+	}
 	return base_dir.path_join(file_name + "." + extension);
 }
 
@@ -293,7 +297,9 @@ String ScriptCreateDialog::_validate_path(const String &p_path, bool p_file_must
 	for (const String &E : extensions) {
 		if (E.nocasecmp_to(extension) == 0) {
 			found = true;
-			if (E == ScriptServer::get_language(language_menu->get_selected())->get_extension()) {
+			String selected_extension = ScriptServer::get_language(language_menu->get_selected())->get_extension();
+			if (E == selected_extension || (E == "zx" && selected_extension == "gd")) {
+				// Zex Engine: .zx bhi GDScript ka valid extension hai.
 				match = true;
 			}
 			break;

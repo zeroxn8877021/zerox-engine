@@ -43,6 +43,9 @@ const BLOCKS: Array = [
     {"cat": "Objects", "label": "Scene dobara shuru karo", "code": "\tget_tree().reload_current_scene()\n"},
     {"cat": "Mobile", "label": "Touch check karo", "code": "\tif event is InputEventScreenTouch and event.pressed:\n\t\tprint(\"Touch hua: \", event.position)\n"},
     {"cat": "Mobile", "label": "Phone vibrate karo", "code": "\tInput.vibrate_handheld(100)\n"},
+    {"cat": "Mobile", "label": "Joystick direction lo (ZTouchJoystick)", "code": "\tvar dir: Vector2 = $ZTouchJoystick.value\n\tposition += dir * 200.0 * delta\n"},
+    {"cat": "Mobile", "label": "Touch button dabne par (ZTouchButton)", "code": "\nfunc _on_z_touch_button_pressed() -> void:\n\tprint(\"Touch button dabaya\")\n"},
+    {"cat": "Mobile", "label": "Joystick se CharacterBody chalao", "code": "\tvelocity = $ZTouchJoystick.value * 200.0\n\tmove_and_slide()\n"},
     {"cat": "Debug", "label": "Print karo", "code": "\tprint(\"Hello Zex\")\n"},
     {"cat": "Debug", "label": "Score print karo", "code": "\tprint(\"Score: \", score)\n"},
 ]
