@@ -60,7 +60,8 @@ void EditorAbout::_notification(int p_what) {
 					"Zex Engine by Paras Sharma, Zex Studio.\n" +
 					String(U"© 2014-present ") + TTR("Godot Engine contributors") + ".\n" +
 					String(U"© 2007-2014 Juan Linietsky, Ariel Manzur.\n") +
-					"Based on Godot Engine (MIT license).");
+					"Based on Godot Engine (MIT license).\n" +
+					"Donation ke liye WhatsApp karo: 9310569907 (https://wa.me/919310569907)");
 
 			_project_manager_label->set_text(TTR("Project Manager", "Job Title"));
 

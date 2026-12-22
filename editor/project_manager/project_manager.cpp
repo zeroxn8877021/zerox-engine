@@ -1317,7 +1317,7 @@ void ProjectManager::_titlebar_resized() {
 }
 
 void ProjectManager::_open_donate_page() {
-	OS::get_singleton()->shell_open("https://github.com/zeroxn8877021/zerox-engine");
+	OS::get_singleton()->shell_open("https://wa.me/919310569907");
 }
 
 // Object methods.
@@ -1727,7 +1727,8 @@ ProjectManager::ProjectManager() {
 			sidebar_buttons_containter->add_child(erase_missing_btn);
 
 			donate_btn = memnew(Button);
-			donate_btn->set_text(TTRC("Donate"));
+			donate_btn->set_text(TTRC("Donate (WhatsApp: 9310569907)"));
+			donate_btn->set_tooltip_text(TTRC("Donation ke liye WhatsApp karo: 9310569907"));
 			donate_btn->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_open_donate_page));
 			project_list_sidebar->add_child(donate_btn);
 		}
