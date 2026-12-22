@@ -23,7 +23,7 @@ jobs:
         run: |
           pip install pillow
           python3 tools/zex/make_branding.py
-  - name: Zex icon recolour
+      - name: Zex icon recolour
         run: python3 tools/zex/recolor_icons.py
       - name: Build Zex Engine editor Android
         run: scons platform=android target=editor arch=arm64 generate_apk=yes -j4
