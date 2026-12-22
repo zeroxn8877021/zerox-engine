@@ -57,9 +57,10 @@ void EditorAbout::_notification(int p_what) {
 	switch (p_what) {
 		case NOTIFICATION_TRANSLATION_CHANGED: {
 			_about_text_label->set_text(
+					"Zex Engine by Paras Sharma, Zex Studio.\n" +
 					String(U"© 2014-present ") + TTR("Godot Engine contributors") + ".\n" +
 					String(U"© 2007-2014 Juan Linietsky, Ariel Manzur.\n") +
-					"Zex Engine by Paras Sharma, Zex Studio.\nBased on Godot Engine (MIT license).");
+					"Based on Godot Engine (MIT license).");
 
 			_project_manager_label->set_text(TTR("Project Manager", "Job Title"));
 
@@ -261,6 +262,9 @@ EditorAbout::EditorAbout() {
 		vb->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 		sc->add_child(vb);
 
+		// Paras Sharma sabse upar; baaki saare authors waise ke waise neeche.
+		static const char *const ZEX_AUTHORS[] = { "Paras Sharma (Zex Studio)", nullptr };
+		_create_section(vb, TTRC("Zex Engine by Paras Sharma"), ZEX_AUTHORS, FLAG_SINGLE_COLUMN);
 		_create_section(vb, TTRC("Project Founders"), AUTHORS_FOUNDERS, FLAG_SINGLE_COLUMN);
 		_create_section(vb, TTRC("Lead Developer"), AUTHORS_LEAD_DEVELOPERS);
 		// The section title will be updated in NOTIFICATION_TRANSLATION_CHANGED.
@@ -307,7 +311,7 @@ EditorAbout::EditorAbout() {
 	license_thirdparty->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 	tc->add_child(license_thirdparty);
 
-	Label *tpl_label = memnew(Label(TTRC("Godot Engine relies on a number of third-party free and open source libraries, all compatible with the terms of its MIT license. The following is an exhaustive list of all such third-party components with their respective copyright statements and license terms.")));
+	Label *tpl_label = memnew(Label(TTRC("Zex Engine relies on a number of third-party free and open source libraries, all compatible with the terms of its MIT license. The following is an exhaustive list of all such third-party components with their respective copyright statements and license terms.")));
 	tpl_label->set_focus_mode(Control::FOCUS_ACCESSIBILITY);
 	tpl_label->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 	tpl_label->set_autowrap_mode(TextServer::AUTOWRAP_WORD_SMART);

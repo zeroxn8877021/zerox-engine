@@ -39,11 +39,16 @@
 #include "scene/main/http_request.h"
 
 bool EngineUpdateLabel::_can_check_updates() const {
-	return int(EDITOR_GET("network/connection/network_mode")) == EditorSettings::NETWORK_ONLINE &&
-			UpdateMode(int(EDITOR_GET("network/connection/check_for_updates"))) != UpdateMode::DISABLED;
+	// Zex Engine: nayi Godot version (jaise 4.8) ki khabar kabhi mat dikhao.
+	// Update check hamesha band hai, network request jaati hi nahi.
+	return false;
 }
 
 void EngineUpdateLabel::_check_update() {
+	if (!_can_check_updates()) {
+		hide();
+		return;
+	}
 	checked_update = true;
 	_set_status(UpdateStatus::BUSY);
 	http->request("https://godotengine.org/versions.json");
@@ -258,7 +263,7 @@ void EngineUpdateLabel::_notification(int p_what) {
 			if (_can_check_updates()) {
 				_check_update();
 			} else {
-				_set_status(UpdateStatus::OFFLINE);
+				hide(); // Zex Engine: update check band, label bhi nahi dikhega.
 			}
 		} break;
 
@@ -273,7 +278,7 @@ void EngineUpdateLabel::_notification(int p_what) {
 			if (_can_check_updates()) {
 				_check_update();
 			} else {
-				_set_status(UpdateStatus::OFFLINE);
+				hide(); // Zex Engine: update check band, label bhi nahi dikhega.
 			}
 		} break;
 	}

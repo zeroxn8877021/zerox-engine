@@ -3,7 +3,8 @@
 editor icon recolour, visible-name cleanup) before building.
 
 Run from repo root:  python3 tools/zex/make_branding.py
-Requires Pillow. Dark red velvet circle + white Z, by Paras Sharma (Zex Studio).
+Requires Pillow. Dark red velvet circle + white Z logo, by Paras Sharma (Zex Studio).
+Splash: plain halka safed background, beech mein sirf logo + ZEX ENGINE + by Paras Sharma.
 
 v2 fix: the Android editor resources are .webp files named icon.webp /
 icon_foreground.webp / splash_icon.webp (not .png *launcher*), so v1 replaced
@@ -23,7 +24,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 VELVET = (92, 10, 22, 255)        # #5c0a16
 VELVET_BRIGHT = (193, 18, 47, 255)  # #c1122f
-BG = (26, 5, 8, 255)              # #1a0508
+BG = (250, 248, 248, 255)         # plain halka safed, red velvet background NAHI
+INK = (40, 8, 14, 255)            # splash text, plain background par saaf dikhe
 WHITE = (245, 233, 235, 255)      # #f5e9eb
 ROOT = os.getcwd()
 replaced = []
@@ -65,6 +67,7 @@ def monochrome(size):
 
 
 def splash(w=1280, h=720):
+    # Paras ka order: beech mein sirf logo aur naam, peeche plain background.
     img = Image.new("RGBA", (w, h), BG)
     d = ImageDraw.Draw(img)
     r = int(h * 0.22)
@@ -74,9 +77,9 @@ def splash(w=1280, h=720):
               width=max(2, h // 180))
     draw_z(d, cx, cy, int(r * 0.96))
     d.text((cx, int(h * 0.72)), "ZEX ENGINE", font=font(int(h * 0.09)),
-           fill=WHITE, anchor="mm")
-    d.text((cx, int(h * 0.82)), "by Paras Sharma - Zex Studio",
-           font=font(int(h * 0.035)), fill=(185, 138, 146, 255), anchor="mm")
+           fill=INK, anchor="mm")
+    d.text((cx, int(h * 0.82)), "by Paras Sharma",
+           font=font(int(h * 0.035)), fill=(110, 60, 70, 255), anchor="mm")
     return img
 
 
