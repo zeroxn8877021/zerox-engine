@@ -7,9 +7,14 @@ Requires Pillow. Dark red velvet circle + white Z, by Paras Sharma (Zex Studio).
 
 v2 fix: the Android editor resources are .webp files named icon.webp /
 icon_foreground.webp / splash_icon.webp (not .png *launcher*), so v1 replaced
-nothing and the APK shipped the blue Godot robot. This version overwrites
-every icon/splash image it finds, at its existing size and format, and fails
-loudly if it replaced too few files.
+nothing and the APK shipped the blue Godot robot.
+
+v3 fix: write every replaced Android icon/splash as .png (icon.png,
+icon_foreground.png, splash_icon.png, ...) at its existing size and DELETE
+the old .webp twin, so the resource compiler never sees icon.png and
+icon.webp fighting over the same resource name, and no stale blue Godot
+.webp can slip into the APK. Only .webp files that got a .png replacement
+are removed. Fails loudly if it replaced too few files.
 """
 import os
 import sys
@@ -92,7 +97,8 @@ def existing_size(path, fallback):
 
 
 def replace_android_icons():
-    """Overwrite every launcher/splash image in Android res folders."""
+    """Replace every launcher/splash image in Android res folders with a
+    Zex .png at the same size; delete the old .webp twin afterwards."""
     count = 0
     for base, _dirs, files in os.walk(os.path.join(ROOT, "platform/android")):
         if os.sep + "res" not in base:
@@ -116,13 +122,22 @@ def replace_android_icons():
             elif "foreground" in stem:
                 # Adaptive-icon foreground: keep logo inside the safe zone.
                 img = logo(size, scale=0.66)
+            elif "splash" in stem and w > h * 1.2:
+                # Wide branding banner (splash_branding_image): full splash.
+                img = splash(w, h)
             elif "splash" in stem:
                 img = logo(size, scale=0.80)
             else:
                 img = logo(size, bg=BG)
             if img.size != (w, h):
                 img = img.resize((w, h))
-            save(img, rel)
+            # Always write .png; remove the .webp twin so aapt does not
+            # hit a duplicate-resource error (icon.png vs icon.webp).
+            png_rel = os.path.splitext(rel)[0] + ".png"
+            save(img, png_rel)
+            if low.endswith(".webp"):
+                os.remove(path)
+                print("removed old", rel)
             count += 1
     return count
 
