@@ -16,8 +16,14 @@ the old .webp twin, so the resource compiler never sees icon.png and
 icon.webp fighting over the same resource name, and no stale blue Godot
 .webp can slip into the APK. Only .webp files that got a .png replacement
 are removed. Fails loudly if it replaced too few files.
+
+v4: theme preset naam "Godot 2/Godot 3" -> "Zex Classic/Zex Modern", bacha
+hua visible "Godot Engine" naam/website cleanup (LICENSE/AUTHORS nahi
+chhoota), app naam se "(debug)" suffix hatao, aur Zex addons (Z Block
+Scripting, Touch Controls, AI Agent) APK assets ke andar ship karo.
 """
 import os
+import shutil
 import sys
 
 from PIL import Image, ImageDraw, ImageFont
@@ -197,9 +203,22 @@ TEXT_REPLACEMENTS = [
     ("Godot Engine logo", "Zex Engine logo"),
     ("https://godotengine.org", "https://github.com/zeroxn8877021/zerox-engine"),
     ("http://godotengine.org", "https://github.com/zeroxn8877021/zerox-engine"),
+    ("docs.godotengine.org", "github.com/zeroxn8877021/zerox-engine"),
+    ("godotengine.org", "github.com/zeroxn8877021/zerox-engine"),
     ("Unable to set up the Godot Engine!", "Unable to set up Zex Engine!"),
+    # Theme preset naam bhi Zex (definition + settings dono jagah ek saath
+    # badalta hai, kyunki pura editor folder scan hota hai).
+    ('"Godot 2"', '"Zex Classic"'),
+    ('"Godot 3"', '"Zex Modern"'),
+    # Bacha hua visible "Godot Engine" naam (class naam GodotEngine ko
+    # haath nahi lagta, usme space nahi hai). LICENSE/AUTHORS alag se bache
+    # hue hain, copyright notice waisa hi rehta hai.
+    ("Godot Engine", "Zex Engine"),
+    # App naam seedha "Zex Engine", debug suffix nahi.
+    ("Zex Engine (debug)", "Zex Engine"),
 ]
-TEXT_FOLDERS = ("editor", "main", "core/config")
+TEXT_FOLDERS = ("editor", "main", "core/config",
+                "platform/android/java/editor", "platform/android/java/lib")
 
 
 def clean_visible_names():
@@ -210,7 +229,8 @@ def clean_visible_names():
             continue
         for base, _dirs, files in os.walk(root):
             for name in files:
-                if not name.endswith((".cpp", ".h", ".py", ".xml", ".txt")):
+                if not name.endswith((".cpp", ".h", ".py", ".xml", ".txt",
+                                         ".gradle", ".kt", ".java")):
                     continue
                 if name.upper().startswith(("LICENSE", "AUTHORS", "COPYRIGHT")):
                     continue
@@ -229,6 +249,32 @@ def clean_visible_names():
     return count
 
 
+def ship_zex_addons():
+    """Zex addons (Z Block Scripting, Touch Controls, AI Agent) ko Android
+    editor APK ke assets mein copy karo, taaki ye features APK ke andar
+    maujood hon (assets/addons/zex_*), sirf repo mein na rahein."""
+    src_root = os.path.join(ROOT, "addons")
+    dst_root = os.path.join(
+        ROOT, "platform/android/java/editor/src/main/assets/addons")
+    count = 0
+    if not os.path.isdir(src_root):
+        print("WARNING: addons folder nahi mila, kuch ship nahi hua")
+        return 0
+    for name in sorted(os.listdir(src_root)):
+        src = os.path.join(src_root, name)
+        if not (name.startswith("zex_") and os.path.isdir(src)):
+            continue
+        dst = os.path.join(dst_root, name)
+        if os.path.isdir(dst):
+            shutil.rmtree(dst)
+        shutil.copytree(src, dst)
+        files = sum(len(f) for _b, _d, f in os.walk(dst))
+        count += files
+        print("shipped addon in APK assets:", name, files, "files")
+    print("zex addon files shipped:", count)
+    return count
+
+
 def main():
     save(splash(), "main/splash.png")
     save(logo(512), "main/app_icon.png")
@@ -237,6 +283,7 @@ def main():
     vr = replace_vr_splash()
     recolour_editor_icons()
     clean_visible_names()
+    ship_zex_addons()
     print("android icon/splash images replaced:", android, "| vr_splash:", vr)
     if android < 10:
         print("ERROR: too few Android icons replaced - branding would ship "
