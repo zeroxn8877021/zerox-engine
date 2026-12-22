@@ -81,7 +81,7 @@ def monochrome(size):
     return img
 
 
-def splash(w=1280, h=720):
+def splash(w=1920, h=1080):
     # Paras ka order: beech mein sirf logo aur naam, peeche plain background.
     img = Image.new("RGBA", (w, h), BG)
     d = ImageDraw.Draw(img)
@@ -210,6 +210,7 @@ def recolour_editor_icons():
 # notices are deliberately NOT touched (MIT notice must stay).
 TEXT_REPLACEMENTS = [
     ("Godot Engine logo", "Zex Engine logo"),
+    ("default Godot cycle methods", "default Zex cycle methods"),
     ("https://godotengine.org", "https://github.com/zeroxn8877021/zerox-engine"),
     ("http://godotengine.org", "https://github.com/zeroxn8877021/zerox-engine"),
     # Docs/contributing subdomain bhi Zex repo par (sirf pura URL badalta
@@ -238,6 +239,7 @@ TEXT_REPLACEMENTS = [
     ("Zex Engine (debug)", "Zex Engine"),
 ]
 TEXT_FOLDERS = ("editor", "main", "core/config",
+                "modules/gdscript/editor/script_templates",
                 "platform/android/java/editor", "platform/android/java/lib")
 
 
@@ -251,7 +253,7 @@ def clean_visible_names():
             for name in files:
                 # .gradle/.kt/.java mat chhedo: unme package naam aur
                 # dependency coordinates hain, text badalne se build tootega.
-                if not name.endswith((".cpp", ".h", ".py", ".xml", ".txt")):
+                if not name.endswith((".cpp", ".h", ".py", ".xml", ".txt", ".gd")):
                     continue
                 if name.upper().startswith(("LICENSE", "AUTHORS", "COPYRIGHT")):
                     continue
@@ -334,6 +336,7 @@ def fix_app_name_suffix():
 
 def main():
     save(splash(), "main/splash.png")
+    save(splash(), "main/splash_editor.png")
     save(logo(512), "main/app_icon.png")
     save(logo(256, bg=BG), "icon.png")
     android = replace_android_icons()

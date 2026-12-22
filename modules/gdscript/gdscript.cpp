@@ -2088,7 +2088,9 @@ GDScriptInstance::~GDScriptInstance() {
 GDScriptLanguage *GDScriptLanguage::singleton = nullptr;
 
 String GDScriptLanguage::get_name() const {
-	return "GDScript";
+	// Zex Engine: UI mein dikhne wala naam. Internal type (get_type)
+	// "GDScript" hi rehta hai taaki purane project/script na tootein.
+	return "ZX Script";
 }
 
 /* LANGUAGE FUNCTIONS */
