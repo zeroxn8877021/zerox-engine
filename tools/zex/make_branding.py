@@ -1,17 +1,27 @@
 #!/usr/bin/env python3
-"""Generate Zex Engine branding PNGs (splash, app icon, Android launcher icons).
+"""Generate Zex Engine branding (splash, app icon, Android launcher icons,
+editor icon recolour, visible-name cleanup) before building.
 
-Run from repo root before building:
-    python3 tools/zex/make_branding.py
-Requires Pillow (pip install pillow). Draws dark red velvet circle + white Z.
+Run from repo root:  python3 tools/zex/make_branding.py
+Requires Pillow. Dark red velvet circle + white Z, by Paras Sharma (Zex Studio).
+
+v2 fix: the Android editor resources are .webp files named icon.webp /
+icon_foreground.webp / splash_icon.webp (not .png *launcher*), so v1 replaced
+nothing and the APK shipped the blue Godot robot. This version overwrites
+every icon/splash image it finds, at its existing size and format, and fails
+loudly if it replaced too few files.
 """
 import os
+import sys
+
 from PIL import Image, ImageDraw, ImageFont
 
-VELVET = (92, 10, 22, 255)      # #5c0a16
-BG = (26, 5, 8, 255)            # #1a0508
-WHITE = (245, 233, 235, 255)    # #f5e9eb
+VELVET = (92, 10, 22, 255)        # #5c0a16
+VELVET_BRIGHT = (193, 18, 47, 255)  # #c1122f
+BG = (26, 5, 8, 255)              # #1a0508
+WHITE = (245, 233, 235, 255)      # #f5e9eb
 ROOT = os.getcwd()
+replaced = []
 
 
 def font(size):
@@ -22,20 +32,30 @@ def font(size):
     return ImageFont.load_default()
 
 
-def draw_z(draw, cx, cy, r):
-    # Z polygon matching icon.svg proportions (viewBox 256, Z from 62..194, 58..198)
+def draw_z(draw, cx, cy, r, fill=WHITE):
     s = (2 * r) / 256.0
     pts = [(62, 58), (194, 58), (104, 170), (194, 170), (194, 198),
            (62, 198), (152, 86), (62, 86)]
-    draw.polygon([(cx - r + x * s, cy - r + y * s) for x, y in pts], fill=WHITE)
+    draw.polygon([(cx - r + x * s, cy - r + y * s) for x, y in pts], fill=fill)
 
 
-def logo(size, bg=None):
+def logo(size, bg=None, scale=0.98):
     img = Image.new("RGBA", (size, size), bg or (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    pad = int(size * 0.02)
-    d.ellipse([pad, pad, size - pad, size - pad], fill=VELVET)
-    draw_z(d, size // 2, size // 2, int(size * 0.48))
+    r = int(size * scale / 2)
+    cx = cy = size // 2
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=VELVET)
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=VELVET_BRIGHT,
+              width=max(1, size // 64))
+    draw_z(d, cx, cy, int(r * 0.96))
+    return img
+
+
+def monochrome(size):
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    r = int(size * 0.36)
+    draw_z(d, size // 2, size // 2, r, fill=(255, 255, 255, 255))
     return img
 
 
@@ -45,11 +65,13 @@ def splash(w=1280, h=720):
     r = int(h * 0.22)
     cx, cy = w // 2, int(h * 0.40)
     d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=VELVET)
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=VELVET_BRIGHT,
+              width=max(2, h // 180))
     draw_z(d, cx, cy, int(r * 0.96))
-    f1, f2 = font(int(h * 0.09)), font(int(h * 0.035))
-    d.text((cx, int(h * 0.72)), "ZEX ENGINE", font=f1, fill=WHITE, anchor="mm")
-    d.text((cx, int(h * 0.82)), "by Paras Sharma - Zex Studio", font=f2,
-           fill=(185, 138, 146, 255), anchor="mm")
+    d.text((cx, int(h * 0.72)), "ZEX ENGINE", font=font(int(h * 0.09)),
+           fill=WHITE, anchor="mm")
+    d.text((cx, int(h * 0.82)), "by Paras Sharma - Zex Studio",
+           font=font(int(h * 0.035)), fill=(185, 138, 146, 255), anchor="mm")
     return img
 
 
@@ -57,23 +79,151 @@ def save(img, rel):
     path = os.path.join(ROOT, rel)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     img.save(path)
+    replaced.append(rel)
     print("wrote", rel, img.size)
+
+
+def existing_size(path, fallback):
+    try:
+        with Image.open(path) as im:
+            return im.size
+    except Exception:
+        return fallback
+
+
+def replace_android_icons():
+    """Overwrite every launcher/splash image in Android res folders."""
+    count = 0
+    for base, _dirs, files in os.walk(os.path.join(ROOT, "platform/android")):
+        if os.sep + "res" not in base:
+            continue
+        for name in files:
+            low = name.lower()
+            if not low.endswith((".png", ".webp")):
+                continue
+            stem = low.rsplit(".", 1)[0]
+            if not (stem.startswith(("icon", "ic_", "splash", "themed_icon"))
+                    or "launcher" in stem):
+                continue
+            path = os.path.join(base, name)
+            rel = os.path.relpath(path, ROOT)
+            w, h = existing_size(path, (192, 192))
+            size = max(w, h)
+            if "background" in stem:
+                img = Image.new("RGBA", (w, h), BG)
+            elif "monochrome" in stem:
+                img = monochrome(size)
+            elif "foreground" in stem:
+                # Adaptive-icon foreground: keep logo inside the safe zone.
+                img = logo(size, scale=0.66)
+            elif "splash" in stem:
+                img = logo(size, scale=0.80)
+            else:
+                img = logo(size, bg=BG)
+            if img.size != (w, h):
+                img = img.resize((w, h))
+            save(img, rel)
+            count += 1
+    return count
+
+
+def replace_vr_splash():
+    count = 0
+    for base, _dirs, files in os.walk(ROOT):
+        if ".git" in base:
+            continue
+        for name in files:
+            if name == "vr_splash.png":
+                path = os.path.join(base, name)
+                w, h = existing_size(path, (800, 600))
+                save(splash(w, h), os.path.relpath(path, ROOT))
+                count += 1
+    return count
+
+
+# Godot blue palette -> Zex velvet palette, for the small editor SVG icons.
+SVG_RECOLOUR = {
+    "#478cbf": "#c1122f", "#478CBF": "#C1122F",
+    "#5a9bd4": "#e5384f", "#699ce8": "#e5384f",
+    "#466f9e": "#8a0f26", "#7fb2e0": "#ff5c73",
+}
+
+
+def recolour_editor_icons():
+    count = 0
+    for folder in ("editor/icons", "editor/themes", "scene/resources"):
+        root = os.path.join(ROOT, folder)
+        if not os.path.isdir(root):
+            continue
+        for base, _dirs, files in os.walk(root):
+            for name in files:
+                if not name.endswith(".svg"):
+                    continue
+                path = os.path.join(base, name)
+                with open(path, encoding="utf-8", errors="ignore") as f:
+                    text = f.read()
+                new = text
+                for old, repl in SVG_RECOLOUR.items():
+                    new = new.replace(old, repl)
+                if new != text:
+                    with open(path, "w", encoding="utf-8") as f:
+                        f.write(new)
+                    count += 1
+    print("recoloured editor SVG icons:", count)
+    return count
+
+
+# Visible-name cleanup in editor/main sources. LICENSE / AUTHORS / copyright
+# notices are deliberately NOT touched (MIT notice must stay).
+TEXT_REPLACEMENTS = [
+    ("Godot Engine logo", "Zex Engine logo"),
+    ("https://godotengine.org", "https://github.com/zeroxn8877021/zerox-engine"),
+    ("http://godotengine.org", "https://github.com/zeroxn8877021/zerox-engine"),
+    ("Unable to set up the Godot Engine!", "Unable to set up Zex Engine!"),
+]
+TEXT_FOLDERS = ("editor", "main", "core/config")
+
+
+def clean_visible_names():
+    count = 0
+    for folder in TEXT_FOLDERS:
+        root = os.path.join(ROOT, folder)
+        if not os.path.isdir(root):
+            continue
+        for base, _dirs, files in os.walk(root):
+            for name in files:
+                if not name.endswith((".cpp", ".h", ".py", ".xml", ".txt")):
+                    continue
+                if name.upper().startswith(("LICENSE", "AUTHORS", "COPYRIGHT")):
+                    continue
+                path = os.path.join(base, name)
+                with open(path, encoding="utf-8", errors="ignore") as f:
+                    text = f.read()
+                new = text
+                for old, repl in TEXT_REPLACEMENTS:
+                    new = new.replace(old, repl)
+                if new != text:
+                    with open(path, "w", encoding="utf-8") as f:
+                        f.write(new)
+                    count += 1
+                    print("name cleanup:", os.path.relpath(path, ROOT))
+    print("visible-name files cleaned:", count)
+    return count
 
 
 def main():
     save(splash(), "main/splash.png")
     save(logo(512), "main/app_icon.png")
-    # Android launcher icons wherever they exist in the editor app.
-    base = "platform/android/java/editor/src/main/res"
-    sizes = {"mipmap-mdpi": 48, "mipmap-hdpi": 72, "mipmap-xhdpi": 96,
-             "mipmap-xxhdpi": 144, "mipmap-xxxhdpi": 192}
-    for folder, size in sizes.items():
-        d = os.path.join(ROOT, base, folder)
-        if not os.path.isdir(d):
-            continue
-        for name in os.listdir(d):
-            if name.endswith(".png") and ("launcher" in name or "themed_icon" in name or "ic_" in name):
-                save(logo(size, bg=BG), os.path.join(base, folder, name))
+    save(logo(256, bg=BG), "icon.png")
+    android = replace_android_icons()
+    vr = replace_vr_splash()
+    recolour_editor_icons()
+    clean_visible_names()
+    print("android icon/splash images replaced:", android, "| vr_splash:", vr)
+    if android < 10:
+        print("ERROR: too few Android icons replaced - branding would ship "
+              "the old logo. Failing the build on purpose.", file=sys.stderr)
+        sys.exit(1)
     print("Zex branding done.")
 
 
