@@ -825,10 +825,13 @@ Error ProjectSettings::_setup(const String &p_path, const String &p_main_pack, b
 		// Set the resource path early so things can be resolved when loading.
 		resource_path = current_dir;
 		resource_path = resource_path.replace_char('\\', '/'); // Windows path to Unix path just in case.
-		err = _load_settings_text_or_binary(current_dir.path_join("project.godot"), current_dir.path_join("project.binary"));
-		if (err != OK) {
-			// Zex Engine: also recognize project.zex as the project file.
+		// Zex Engine: project.zex is the project file of new projects. When it
+		// exists it is authoritative (loaded and saved); projects that only have
+		// project.godot keep loading and saving exactly as before.
+		if (FileAccess::exists(current_dir.path_join("project.zex"))) {
 			err = _load_settings_text(current_dir.path_join("project.zex"));
+		} else {
+			err = _load_settings_text_or_binary(current_dir.path_join("project.godot"), current_dir.path_join("project.binary"));
 		}
 		if (err == OK) {
 #ifdef OVERRIDE_ENABLED
@@ -976,7 +979,9 @@ Error ProjectSettings::_load_settings_text(const String &p_path) {
 			// If we're loading a project.godot from source code, we can operate some
 			// ProjectSettings conversions if need be.
 			_convert_to_last_version(config_version);
-			last_save_time = FileAccess::get_modified_time(get_resource_path().path_join("project.godot"));
+			if (p_path.get_file() == "project.zex" || p_path.get_file() == "project.godot") {
+				last_save_time = FileAccess::get_modified_time(p_path);
+			}
 			return OK;
 		}
 		ERR_FAIL_COND_V_MSG(err != OK, err, vformat("Error parsing '%s' at line %d: %s File might be corrupted.", p_path, lines, error_text));
@@ -1070,10 +1075,26 @@ void ProjectSettings::clear(const String &p_name) {
 	_queue_changed(p_name);
 }
 
+String ProjectSettings::get_project_settings_path() const {
+	// Zex Engine: an existing project.zex wins, an existing project.godot is
+	// kept (old projects are never silently migrated), and a project with
+	// neither file yet gets a project.zex.
+	const String zex_path = get_resource_path().path_join("project.zex");
+	if (FileAccess::exists(zex_path)) {
+		return zex_path;
+	}
+	const String godot_path = get_resource_path().path_join("project.godot");
+	if (FileAccess::exists(godot_path)) {
+		return godot_path;
+	}
+	return zex_path;
+}
+
 Error ProjectSettings::save() {
-	Error error = save_custom(get_resource_path().path_join("project.godot"));
+	const String project_settings_path = get_project_settings_path();
+	Error error = save_custom(project_settings_path);
 	if (error == OK) {
-		last_save_time = FileAccess::get_modified_time(get_resource_path().path_join("project.godot"));
+		last_save_time = FileAccess::get_modified_time(project_settings_path);
 	}
 	return error;
 }
@@ -1151,7 +1172,7 @@ Error ProjectSettings::_save_settings_text(const String &p_file, const RBMap<Str
 	Error err;
 	Ref<FileAccess> file = FileAccess::open(p_file, FileAccess::WRITE, &err);
 
-	ERR_FAIL_COND_V_MSG(err != OK, err, vformat("Couldn't save project.godot - %s.", p_file));
+	ERR_FAIL_COND_V_MSG(err != OK, err, vformat("Couldn't save project settings file - %s.", p_file));
 
 	file->store_line("; Engine configuration file.");
 	file->store_line("; It's best edited using the editor UI and not directly,");
@@ -1319,7 +1340,7 @@ Error ProjectSettings::save_custom(const String &p_path, const CustomMap &p_cust
 		save_features += f;
 	}
 
-	if (p_path.ends_with(".godot") || p_path.ends_with("override.cfg")) {
+	if (p_path.ends_with(".godot") || p_path.ends_with(".zex") || p_path.ends_with("override.cfg")) {
 		return _save_settings_text(p_path, save_props, p_custom, save_features);
 	} else if (p_path.ends_with(".binary")) {
 		return _save_settings_binary(p_path, save_props, p_custom, save_features);

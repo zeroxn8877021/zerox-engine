@@ -295,6 +295,11 @@ class EditorAssetLibrary : public PanelContainer {
 
 	void _force_online_mode();
 	void _open_sketchfab();
+	// Sketchfab ka asset-library API nahi hai: source Sketchfab
+	// (ya khaali) ho to verify/search request bhejna hi band,
+	// tab seedha "Open Sketchfab" wala sandesh dikhata hai.
+	bool _is_sketchfab_source() const;
+	void _show_sketchfab_message();
 
 	LocalVector<bool> licenses_toggled;
 	bool licenses_all_toggled = true;

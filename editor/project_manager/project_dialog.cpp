@@ -32,6 +32,7 @@
 
 #include "core/config/project_settings.h"
 #include "core/io/dir_access.h"
+#include "core/io/file_access.h"
 #include "core/io/zip_io.h"
 #include "core/object/callable_mp.h"
 #include "core/os/os.h"
@@ -43,6 +44,7 @@
 #include "editor/themes/editor_icons.h"
 #include "editor/themes/editor_scale.h"
 #include "editor/version_control/editor_vcs_interface.h"
+#include "editor/zex_builtin_plugins.h"
 #include "scene/gui/check_box.h"
 #include "scene/gui/check_button.h"
 #include "scene/gui/line_edit.h"
@@ -111,7 +113,7 @@ void ProjectDialog::_validate_path() {
 	InputType target_path_input_type = PROJECT_PATH;
 
 	if (mode == MODE_IMPORT) {
-		if (path.get_file().strip_edges() == "project.godot") {
+		if (path.get_file().strip_edges() == "project.godot" || path.get_file().strip_edges() == "project.zex") {
 			path = path.get_base_dir();
 			project_path->set_text(path);
 		}
@@ -156,7 +158,7 @@ void ProjectDialog::_validate_path() {
 					continue;
 				}
 
-				if (name.get_file() == "project.godot") {
+				if (name.get_file() == "project.godot" || name.get_file() == "project.zex") {
 					break; // ret == UNZ_OK.
 				}
 
@@ -164,13 +166,13 @@ void ProjectDialog::_validate_path() {
 			}
 
 			if (ret == UNZ_END_OF_LIST_OF_FILE) {
-				_set_message(TTRC("Invalid \".zip\" project file; it doesn't contain a \"project.godot\" file."), MESSAGE_ERROR);
+				_set_message(TTRC("Invalid \".zip\" project file; it doesn't contain a \"project.zex\" or \"project.godot\" file."), MESSAGE_ERROR);
 				unzClose(pkg);
 				return;
 			}
 
 			unzClose(pkg);
-		} else if (d->dir_exists(path) && d->file_exists(path.path_join("project.godot"))) {
+		} else if (d->dir_exists(path) && (d->file_exists(path.path_join("project.zex")) || d->file_exists(path.path_join("project.godot")))) {
 			zip_path = "";
 
 			create_dir->hide();
@@ -181,7 +183,7 @@ void ProjectDialog::_validate_path() {
 			create_dir->hide();
 			install_path_container->hide();
 
-			_set_message(TTRC("Please choose a \"project.godot\", a directory with one, or a \".zip\" file."), MESSAGE_ERROR);
+			_set_message(TTRC("Please choose a \"project.zex\" or \"project.godot\", a directory with one, or a \".zip\" file."), MESSAGE_ERROR);
 			return;
 		}
 	}
@@ -422,6 +424,7 @@ void ProjectDialog::_browse_project_path() {
 	if (mode == MODE_IMPORT) {
 		fdialog_project->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_ANY);
 		fdialog_project->clear_filters();
+		fdialog_project->add_filter("project.zex", vformat("%s %s", GODOT_VERSION_NAME, TTR("Project")));
 		fdialog_project->add_filter("project.godot", vformat("%s %s", GODOT_VERSION_NAME, TTR("Project")));
 		fdialog_project->add_filter("*.zip", TTR("ZIP File"));
 	} else {
@@ -548,7 +551,7 @@ void ProjectDialog::ok_pressed() {
 		if (!nonempty_confirmation) {
 			nonempty_confirmation = memnew(ConfirmationDialog);
 			nonempty_confirmation->set_title(TTRC("Warning: This folder is not empty"));
-			nonempty_confirmation->set_text(TTRC("You are about to create a Godot project in a non-empty folder.\nThe entire contents of this folder will be imported as project resources!\n\nAre you sure you wish to continue?"));
+			nonempty_confirmation->set_text(TTRC("You are about to create a Zex Engine project in a non-empty folder.\nThe entire contents of this folder will be imported as project resources!\n\nAre you sure you wish to continue?"));
 			nonempty_confirmation->get_ok_button()->connect(SceneStringName(pressed), callable_mp(this, &ProjectDialog::_nonempty_confirmation_ok_pressed));
 			add_child(nonempty_confirmation);
 		}
@@ -601,9 +604,27 @@ void ProjectDialog::ok_pressed() {
 			initial_settings[extra_setting.key] = extra_setting.value;
 		}
 
-		Error err = ProjectSettings::get_singleton()->save_custom(path.path_join("project.godot"), initial_settings, Vector<String>(), false);
+		// Zex Engine: built-in plugins (Z Block Scripting, Zex AI Agent,
+		// Zex Touch Controls) are installed into the new project and enabled
+		// right away, so they show up in the editor without any manual
+		// Project Settings > Plugins step.
+		PackedStringArray builtin_plugin_paths;
+		const bool builtin_plugins_complete = zex_install_builtin_plugins(path, builtin_plugin_paths);
+		if (!builtin_plugin_paths.has("res://addons/zex_block_scripting/plugin.cfg")) {
+			_set_message(TTRC("Couldn't install Z Block Scripting in project path. Check folder permissions."), MESSAGE_ERROR);
+			return;
+		}
+		initial_settings["editor_plugins/enabled"] = builtin_plugin_paths;
+		if (builtin_plugins_complete) {
+			// Only mark as installed when every built-in plugin made it, so a
+			// partial install is retried the first time the project is opened.
+			initial_settings[ZEX_BUILTIN_PLUGINS_INSTALLED_SETTING] = true;
+		}
+
+		// Zex Engine: new projects use project.zex as their project file.
+		Error err = ProjectSettings::get_singleton()->save_custom(path.path_join("project.zex"), initial_settings, Vector<String>(), false);
 		if (err != OK) {
-			_set_message(TTRC("Couldn't create project.godot in project path."), MESSAGE_ERROR);
+			_set_message(TTRC("Couldn't create project.zex in project path."), MESSAGE_ERROR);
 			return;
 		}
 
@@ -673,7 +694,7 @@ void ProjectDialog::ok_pressed() {
 					continue;
 				}
 
-				if (name.get_file() == "project.godot") {
+				if (name.get_file() == "project.godot" || name.get_file() == "project.zex") {
 					zip_root = name.get_base_dir();
 					break;
 				}
@@ -682,7 +703,7 @@ void ProjectDialog::ok_pressed() {
 			}
 
 			if (ret == UNZ_END_OF_LIST_OF_FILE) {
-				_set_message(TTRC("Invalid \".zip\" project file; it doesn't contain a \"project.godot\" file."), MESSAGE_ERROR);
+				_set_message(TTRC("Invalid \".zip\" project file; it doesn't contain a \"project.zex\" or \"project.godot\" file."), MESSAGE_ERROR);
 				unzClose(pkg);
 				return;
 			}
@@ -773,19 +794,23 @@ void ProjectDialog::ok_pressed() {
 	}
 
 	if (mode == MODE_RENAME || mode == MODE_INSTALL || mode == MODE_DUPLICATE) {
-		// Load project.godot as ConfigFile to set the new name.
+		// Load the project file as ConfigFile to set the new name. Zex Engine
+		// projects use project.zex, older projects use project.godot.
 		ConfigFile cfg;
-		String project_godot = path.path_join("project.godot");
-		Error err = cfg.load(project_godot);
+		String project_file = path.path_join("project.zex");
+		if (!FileAccess::exists(project_file)) {
+			project_file = path.path_join("project.godot");
+		}
+		Error err = cfg.load(project_file);
 		if (err != OK) {
-			dialog_error->set_text(vformat(TTR("Couldn't load project at '%s' (error %d). It may be missing or corrupted."), project_godot, err));
+			dialog_error->set_text(vformat(TTR("Couldn't load project at '%s' (error %d). It may be missing or corrupted."), project_file, err));
 			dialog_error->popup_centered();
 			return;
 		}
 		cfg.set_value("application", "config/name", project_name->get_text().strip_edges());
-		err = cfg.save(project_godot);
+		err = cfg.save(project_file);
 		if (err != OK) {
-			dialog_error->set_text(vformat(TTR("Couldn't save project at '%s' (error %d)."), project_godot, err));
+			dialog_error->set_text(vformat(TTR("Couldn't save project at '%s' (error %d)."), project_file, err));
 			dialog_error->popup_centered();
 			return;
 		}
@@ -983,7 +1008,14 @@ void ProjectDialog::show_dialog(bool p_reset_name, bool p_is_confirmed) {
 
 	_validate_path();
 
-	popup_centered(Size2(500, 0) * EDSCALE);
+	// Zex mobile fit: never wider than 94% of the window, so the dialog and its
+	// Create/Cancel buttons stay on a landscape phone screen.
+	Size2 popup_size = Size2(500, 0) * EDSCALE;
+	const Size2 window_size = DisplayServer::get_singleton()->window_get_size();
+	if (window_size.x > 0) {
+		popup_size.x = MIN(popup_size.x, window_size.x * 0.94f);
+	}
+	popup_centered(popup_size);
 }
 
 void ProjectDialog::_notification(int p_what) {
@@ -1193,7 +1225,7 @@ ProjectDialog::ProjectDialog() {
 	l->set_focus_mode(Control::FOCUS_ACCESSIBILITY);
 	l->set_text(TTRC("The renderer can be changed later, but scenes may need to be adjusted."));
 	// Add some extra spacing to separate it from the list above and the buttons below.
-	l->set_custom_minimum_size(Size2(0, 40) * EDSCALE);
+	l->set_custom_minimum_size(Size2(0, 16) * EDSCALE); // Zex mobile fit: less dead height above Create button.
 	l->set_horizontal_alignment(HORIZONTAL_ALIGNMENT_CENTER);
 	l->set_vertical_alignment(VERTICAL_ALIGNMENT_CENTER);
 	l->set_modulate(Color(1, 1, 1, 0.7));
@@ -1241,6 +1273,10 @@ ProjectDialog::ProjectDialog() {
 	fdialog_install->connect("file_selected", callable_mp(this, &ProjectDialog::_install_path_selected));
 
 	set_hide_on_ok(false);
+
+	// Zex: big touch-friendly Create/Cancel buttons.
+	get_ok_button()->set_custom_minimum_size(Size2(130, 46) * EDSCALE);
+	get_cancel_button()->set_custom_minimum_size(Size2(130, 46) * EDSCALE);
 
 	dialog_error = memnew(AcceptDialog);
 	add_child(dialog_error);

@@ -119,7 +119,7 @@ void ProjectManager::_notification(int p_what) {
 			Ref<Tween> fade_tween = create_tween();
 			fade_tween->set_trans(Tween::TRANS_CUBIC);
 			fade_tween->set_ease(Tween::EASE_OUT);
-			fade_tween->tween_property(this, NodePath("modulate"), Color(1, 1, 1, 1), 0.4);
+			fade_tween->tween_property(this, NodePath("modulate"), Color(1, 1, 1, 1), 0.55); // Zex: slightly longer, clearly visible fade.
 		} break;
 
 		case NOTIFICATION_TRANSLATION_CHANGED: {
@@ -186,7 +186,12 @@ void ProjectManager::_build_icon_type_cache(Ref<Theme> p_theme) {
 // Main layout.
 
 void ProjectManager::_update_size_limits() {
+#ifdef ANDROID_ENABLED
+	// Zex mobile fit: do not force a 720x450 (x EDSCALE) minimum window on phones.
+	const Size2 minimum_size = Size2(560, 360) * EDSCALE;
+#else
 	const Size2 minimum_size = Size2(720, 450) * EDSCALE;
+#endif
 
 	// Define a minimum window size to prevent UI elements from overlapping or being cut off.
 	Window *w = Object::cast_to<Window>(SceneTree::get_singleton()->get_root());
@@ -603,7 +608,11 @@ void ProjectManager::_open_selected_projects() {
 
 	const HashSet<String> &selected_list = project_list->get_selected_project_keys();
 	for (const String &path : selected_list) {
-		String conf = path.path_join("project.godot");
+		// Zex Engine: project.zex (new) or project.godot (old) both open.
+		String conf = path.path_join("project.zex");
+		if (!FileAccess::exists(conf)) {
+			conf = path.path_join("project.godot");
+		}
 
 		if (!FileAccess::exists(conf)) {
 			loading_label->hide();
@@ -680,7 +689,7 @@ void ProjectManager::_open_selected_projects_check_warnings() {
 
 	// Check if the config_version property was empty or 0.
 	if (config_version == 0) {
-		ask_update_label->set_text(vformat(TTR("The selected project \"%s\" does not specify its supported Zex Engine version in its configuration file (\"project.godot\").\n\nProject path: %s\n\nIf you proceed with opening it, it will be converted to Zex Engine's current configuration file format.\n\nWarning: You won't be able to open the project with previous versions of the engine anymore."), project.project_name, project.path));
+		ask_update_label->set_text(vformat(TTR("The selected project \"%s\" does not specify its supported Zex Engine version in its configuration file (\"project.zex\" / \"project.godot\").\n\nProject path: %s\n\nIf you proceed with opening it, it will be converted to Zex Engine's current configuration file format.\n\nWarning: You won't be able to open the project with previous versions of the engine anymore."), project.project_name, project.path));
 		ask_update_settings->popup_centered(popup_min_size);
 		return;
 	}
@@ -1089,22 +1098,25 @@ void ProjectManager::_apply_project_tags() {
 		}
 	}
 
-	const String project_godot = project_list->get_selected_projects()[0].path.path_join("project.godot");
-	ProjectSettings *cfg = memnew(ProjectSettings(project_godot));
+	String project_file = project_list->get_selected_projects()[0].path.path_join("project.zex");
+	if (!FileAccess::exists(project_file)) {
+		project_file = project_list->get_selected_projects()[0].path.path_join("project.godot");
+	}
+	ProjectSettings *cfg = memnew(ProjectSettings(project_file));
 	if (!cfg->is_project_loaded()) {
 		memdelete(cfg);
-		tag_edit_error->set_text(vformat(TTR("Couldn't load project at '%s'. It may be missing or corrupted."), project_godot));
+		tag_edit_error->set_text(vformat(TTR("Couldn't load project at '%s'. It may be missing or corrupted."), project_file));
 		tag_edit_error->show();
 		callable_mp((Window *)tag_manage_dialog, &Window::show).call_deferred(); // Make sure the dialog does not disappear.
 		return;
 	} else {
 		tags.sort();
 		cfg->set("application/config/tags", tags);
-		Error err = cfg->save_custom(project_godot);
+		Error err = cfg->save_custom(project_file);
 		memdelete(cfg);
 
 		if (err != OK) {
-			tag_edit_error->set_text(vformat(TTR("Couldn't save project at '%s' (error %d)."), project_godot, err));
+			tag_edit_error->set_text(vformat(TTR("Couldn't save project at '%s' (error %d)."), project_file, err));
 			tag_edit_error->show();
 			callable_mp((Window *)tag_manage_dialog, &Window::show).call_deferred();
 			return;
@@ -1580,18 +1592,21 @@ ProjectManager::ProjectManager() {
 			create_btn->set_text(TTRC("Create"));
 			create_btn->set_shortcut(ED_SHORTCUT("project_manager/new_project", TTRC("New Project"), KeyModifierMask::CMD_OR_CTRL | Key::N));
 			create_btn->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_new_project));
+			create_btn->set_custom_minimum_size(Size2(110, 44) * EDSCALE); // Zex: big touch target.
 			hb->add_child(create_btn);
 
 			import_btn = memnew(Button);
 			import_btn->set_text(TTRC("Import"));
 			import_btn->set_shortcut(ED_SHORTCUT("project_manager/import_project", TTRC("Import Project"), KeyModifierMask::CMD_OR_CTRL | Key::I));
 			import_btn->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_import_project));
+			import_btn->set_custom_minimum_size(Size2(110, 44) * EDSCALE); // Zex: big touch target.
 			hb->add_child(import_btn);
 
 			scan_btn = memnew(Button);
 			scan_btn->set_text(TTRC("Scan"));
 			scan_btn->set_shortcut(ED_SHORTCUT("project_manager/scan_projects", TTRC("Scan Projects"), KeyModifierMask::CMD_OR_CTRL | Key::S));
 			scan_btn->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_scan_projects));
+			scan_btn->set_custom_minimum_size(Size2(110, 44) * EDSCALE); // Zex: big touch target.
 			hb->add_child(scan_btn);
 
 			loading_label = memnew(Label(TTRC("Loading, please wait...")));
@@ -1699,7 +1714,7 @@ ProjectManager::ProjectManager() {
 
 			// The side bar with the edit, run, rename, etc. buttons.
 			VBoxContainer *project_list_sidebar = memnew(VBoxContainer);
-			project_list_sidebar->set_custom_minimum_size(Size2(120, 120));
+			project_list_sidebar->set_custom_minimum_size(Size2(120, 120) * EDSCALE); // Zex: scale with UI (was unscaled).
 			project_list_hbox->add_child(project_list_sidebar);
 
 			project_list_sidebar->add_child(memnew(HSeparator));
@@ -1742,6 +1757,7 @@ ProjectManager::ProjectManager() {
 			run_btn->set_text(TTRC("Run"));
 			run_btn->set_shortcut(ED_SHORTCUT("project_manager/run_project", TTRC("Run Project"), KeyModifierMask::CMD_OR_CTRL | Key::R));
 			run_btn->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_run_project));
+			run_btn->set_custom_minimum_size(Size2(0, 40) * EDSCALE); // Zex: touch-friendly sidebar button.
 			sidebar_buttons_containter->add_child(run_btn);
 
 			rename_btn = memnew(Button);
@@ -1749,27 +1765,32 @@ ProjectManager::ProjectManager() {
 			// The F2 shortcut isn't overridden with Enter on macOS as Enter is already used to edit a project.
 			rename_btn->set_shortcut(ED_SHORTCUT("project_manager/rename_project", TTRC("Rename Project"), Key::F2));
 			rename_btn->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_rename_project));
+			rename_btn->set_custom_minimum_size(Size2(0, 40) * EDSCALE); // Zex: touch-friendly sidebar button.
 			sidebar_buttons_containter->add_child(rename_btn);
 
 			duplicate_btn = memnew(Button);
 			duplicate_btn->set_text(TTRC("Duplicate"));
 			duplicate_btn->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_duplicate_project));
+			duplicate_btn->set_custom_minimum_size(Size2(0, 40) * EDSCALE); // Zex: touch-friendly sidebar button.
 			sidebar_buttons_containter->add_child(duplicate_btn);
 
 			manage_tags_btn = memnew(Button);
 			manage_tags_btn->set_text(TTRC("Manage Tags"));
 			manage_tags_btn->set_shortcut(ED_SHORTCUT("project_manager/project_tags", TTRC("Manage Tags"), KeyModifierMask::CMD_OR_CTRL | Key::T));
+			manage_tags_btn->set_custom_minimum_size(Size2(0, 40) * EDSCALE); // Zex: touch-friendly sidebar button.
 			sidebar_buttons_containter->add_child(manage_tags_btn);
 
 			erase_btn = memnew(Button);
 			erase_btn->set_text(TTRC("Remove"));
 			erase_btn->set_shortcut(ED_SHORTCUT("project_manager/remove_project", TTRC("Remove Project"), Key::KEY_DELETE));
 			erase_btn->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_erase_project));
+			erase_btn->set_custom_minimum_size(Size2(0, 40) * EDSCALE); // Zex: touch-friendly sidebar button.
 			sidebar_buttons_containter->add_child(erase_btn);
 
 			erase_missing_btn = memnew(Button);
 			erase_missing_btn->set_text(TTRC("Remove Missing"));
 			erase_missing_btn->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_erase_missing_projects));
+			erase_missing_btn->set_custom_minimum_size(Size2(0, 40) * EDSCALE); // Zex: touch-friendly sidebar button.
 			sidebar_buttons_containter->add_child(erase_missing_btn);
 
 			donate_btn = memnew(Button);

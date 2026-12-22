@@ -30,6 +30,14 @@ line badalti hai. Saath mein theme preset ki comma-list
 ("Zex Velvet,Default,Breeze Dark,Godot 2,Godot 3,...") aur docs/
 contributing subdomain links bhi Zex ho jate hain - quoted "Godot 2"
 wala replacement comma-list ko chhoota hi nahi tha.
+
+v6: bacha hua visible bare "Godot" naam (dialog/tooltip/settings/
+export labels) bhi Zex, aur PROTECTED_PHRASES: mirrorlist/
+versions.json wale functional URL aur About/copyright attribution
+("Godot Engine contributors", "Based on Godot Engine (MIT
+license)") generic replacement se bache rehte hain - pehle
+mirrorlist URL toot jata tha aur copyright header bhi badal
+jata tha. Bare "godotengine.org" ab bhi kabhi nahi badalta.
 """
 import os
 import shutil
@@ -209,6 +217,15 @@ def recolour_editor_icons():
 # Visible-name cleanup in editor/main sources. LICENSE / AUTHORS / copyright
 # notices are deliberately NOT touched (MIT notice must stay).
 TEXT_REPLACEMENTS = [
+    # Exact lambe URL pehle, warna generic wala inhe aadha badal kar
+    # toota hua link bana deta hai. mirrorlist/versions.json yahan
+    # NAHI hain - wo functional hain, PROTECTED_PHRASES mein hain.
+    ("https://godotengine.org/fbx-import",
+     "https://github.com/zeroxn8877021/zerox-engine"),
+    ("https://godotengine.org/download/archive/",
+     "https://github.com/zeroxn8877021/zerox-engine/"),
+    ("https://github.com/godotengine/godot",
+     "https://github.com/zeroxn8877021/zerox-engine"),
     ("Godot Engine logo", "Zex Engine logo"),
     ("default Godot cycle methods", "default Zex cycle methods"),
     ("https://godotengine.org", "https://github.com/zeroxn8877021/zerox-engine"),
@@ -234,9 +251,55 @@ TEXT_REPLACEMENTS = [
     # Bacha hua visible "Godot Engine" naam (class naam GodotEngine ko
     # haath nahi lagta, usme space nahi hai). LICENSE/AUTHORS alag se bache
     # hue hain, copyright notice waisa hi rehta hai.
+    # Bacha hua visible bare "Godot" naam: dialog, tooltip, settings
+    # dropdown, export labels. Sirf pure phrase badalte hain - icon
+    # naam "Godot"/"GodotFile", value "GodotPhysics3D", project.godot
+    # file naam aur converter ke Godot 3 -> 4 wale aitihasik sandesh
+    # jaan-bujh kar nahi chhoote (wo factual hain, badalna jhooth hoga).
+    ("Open Godot online documentation", "Open Zex online documentation"),
+    ("in Godot online documentation", "in Zex online documentation"),
+    ("Files have been modified outside Godot",
+     "Files have been modified outside Zex Engine"),
+    ("Godot opened the project in Recovery Mode",
+     "Zex Engine opened the project in Recovery Mode"),
+    ("Godot:0,Maya:1", "Zex:0,Maya:1"),
+    ("Godot Feature Profile", "Zex Feature Profile"),
+    ("Godot Physics (2D)", "Zex Physics (2D)"),
+    ("Godot Physics (3D)", "Zex Physics (3D)"),
+    ("Godot Physics backend", "Zex Physics backend"),
+    ("Godot Project Pack", "Zex Project Pack"),
+    ("Godot Export Templates", "Zex Export Templates"),
+    ("Godot Version List", "Zex Version List"),
+    ('"Godot Version"', '"Zex Version"'),
+    ("current Godot version", "current Zex version"),
+    ("without a Godot executable", "without a Zex executable"),
+    ("(Godot executable and project data)",
+     "(Zex executable and project data)"),
+    ("create a Godot project", "create a Zex project"),
+    ("different Godot version", "different Zex version"),
+    ("upgrade it to Godot %s", "upgrade it to Zex %s"),
+    ("downgrade it to Godot %s", "downgrade it to Zex %s"),
+    ("unknown version of Godot", "unknown version of Zex"),
+    ("version of Godot, so it can't be opened",
+     "version of Zex Engine, so it can't be opened"),
+    ("In Godot, 3D models", "In Zex Engine, 3D models"),
+    ("# Godot 4+ specific ignores", "# Zex 4+ specific ignores"),
+    ("this Godot binary", "this Zex binary"),
+    ("when compiling Godot", "when compiling Zex"),
     ("Godot Engine", "Zex Engine"),
     # App naam seedha "Zex Engine", debug suffix nahi.
     ("Zex Engine (debug)", "Zex Engine"),
+]
+# Ye phrase generic replacement se BACHE rehne chahiye:
+# - mirrorlist/versions.json: functional URL, badalne se export
+#   template download aur update check toot jata hai.
+# - contributors/Based on...: MIT attribution, About dialog aur har
+#   file ke copyright header mein hai, wo Zex nahi banna chahiye.
+PROTECTED_PHRASES = [
+    "https://godotengine.org/mirrorlist/",
+    "https://godotengine.org/versions.json",
+    "Based on Godot Engine (MIT license)",
+    "Godot Engine contributors",
 ]
 TEXT_FOLDERS = ("editor", "main", "core/config",
                 "modules/gdscript/editor/script_templates",
@@ -261,8 +324,14 @@ def clean_visible_names():
                 with open(path, encoding="utf-8", errors="ignore") as f:
                     text = f.read()
                 new = text
+                for i, phrase in enumerate(PROTECTED_PHRASES):
+                    new = new.replace(
+                        phrase, "\x00zex-protected-%d\x00" % i)
                 for old, repl in TEXT_REPLACEMENTS:
                     new = new.replace(old, repl)
+                for i, phrase in enumerate(PROTECTED_PHRASES):
+                    new = new.replace(
+                        "\x00zex-protected-%d\x00" % i, phrase)
                 if new != text:
                     with open(path, "w", encoding="utf-8") as f:
                         f.write(new)

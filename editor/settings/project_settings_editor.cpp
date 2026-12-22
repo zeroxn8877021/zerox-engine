@@ -696,7 +696,8 @@ void ProjectSettingsEditor::_bind_methods() {
 
 ProjectSettingsEditor::ProjectSettingsEditor(EditorData *p_data) {
 	singleton = this;
-	set_title(TTRC("Project Settings (project.godot)"));
+	// Zex Engine: show the project file this project actually uses.
+	set_title(vformat(TTR("Project Settings (%s)"), ProjectSettings::get_singleton()->get_project_settings_path().get_file()));
 	set_flag(FLAG_MAXIMIZE_DISABLED, false);
 	set_clamp_to_embedder(true);
 

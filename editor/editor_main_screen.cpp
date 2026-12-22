@@ -36,6 +36,8 @@
 #include "editor/editor_string_names.h"
 #include "editor/plugins/editor_plugin.h"
 #include "editor/settings/editor_settings.h"
+#include "editor/themes/editor_scale.h"
+#include "scene/animation/tween.h" // Zex: animated UI.
 #include "scene/gui/box_container.h"
 #include "scene/gui/button.h"
 
@@ -195,6 +197,23 @@ void EditorMainScreen::select(int p_index) {
 
 	selected_plugin = new_editor;
 	selected_plugin->make_visible(true);
+
+	// Zex animated UI: fade the incoming main screen in and pulse the tab
+	// button, so 2D/3D/Script/Game switches are clearly animated.
+	if (is_inside_tree() && main_screen_vbox) {
+		main_screen_vbox->set_modulate(Color(1, 1, 1, 0.25f));
+		Ref<Tween> view_tween = create_tween();
+		view_tween->set_trans(Tween::TRANS_CUBIC);
+		view_tween->set_ease(Tween::EASE_OUT);
+		view_tween->tween_property(main_screen_vbox, NodePath("modulate"), Color(1, 1, 1, 1), 0.28);
+		Button *tab_button = buttons[p_index];
+		tab_button->set_pivot_offset(tab_button->get_size() * 0.5f);
+		Ref<Tween> pulse_tween = create_tween();
+		pulse_tween->set_trans(Tween::TRANS_BACK);
+		pulse_tween->set_ease(Tween::EASE_OUT);
+		pulse_tween->tween_property(tab_button, NodePath("scale"), Vector2(1.1f, 1.1f), 0.14);
+		pulse_tween->tween_property(tab_button, NodePath("scale"), Vector2(1, 1), 0.16);
+	}
 	selected_plugin->selected_notify();
 	set_accessibility_name(selected_plugin->get_plugin_name());
 
@@ -263,6 +282,7 @@ void EditorMainScreen::add_main_plugin(EditorPlugin *p_editor) {
 	Button *tb = memnew(Button);
 	tb->set_toggle_mode(true);
 	tb->set_theme_type_variation("MainScreenButton");
+	tb->set_custom_minimum_size(Size2(0, 40) * EDSCALE); // Zex: touch-friendly main screen tabs.
 	tb->set_name(p_editor->get_plugin_name());
 	tb->set_text(p_editor->get_plugin_name());
 

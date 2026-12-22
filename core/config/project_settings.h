@@ -199,6 +199,10 @@ public:
 	Error setup(const String &p_path, const String &p_main_pack, bool p_upwards = false, bool p_ignore_override = false);
 
 	Error load_custom(const String &p_path);
+	// Zex Engine: path of the project file save() writes to. "project.zex" wins
+	// when it exists, an existing "project.godot" is kept, and a project with
+	// neither file yet defaults to "project.zex".
+	String get_project_settings_path() const;
 	Error save_custom(const String &p_path = "", const CustomMap &p_custom = CustomMap(), const Vector<String> &p_custom_features = Vector<String>(), bool p_merge_with_current = true);
 	Error save();
 	void set_custom_property_info(const PropertyInfo &p_info);

@@ -455,6 +455,11 @@ void EditorSettings::_load_defaults(Ref<ConfigFile> p_extra_config) {
 
 	_initial_set("asset_store/use_threads", true);
 
+	// Sketchfab ka asset-library API nahi hai, isliye ye URL sirf source
+	// ki pehchan hai: tab is par verify request nahi bhejta, seedha
+	// "Open Sketchfab" button dikhata hai (EditorAssetLibrary::
+	// _is_sketchfab_source dekho). Apna asli repository URL daalne par
+	// tab pehle jaisa chalega.
 	Dictionary default_urls;
 	default_urls["Zex Asset Store (Sketchfab)"] = "https://sketchfab.com/";
 	_initial_set("asset_store/available_urls", default_urls, true);
@@ -604,7 +609,8 @@ void EditorSettings::_load_defaults(Ref<ConfigFile> p_extra_config) {
 	EDITOR_SETTING_BASIC(Variant::BOOL, PROPERTY_HINT_ENUM, "interface/theme/follow_system_theme", false, "")
 	EDITOR_SETTING_BASIC(Variant::STRING, PROPERTY_HINT_ENUM, "interface/theme/style", "Modern", "Modern,Classic")
 	EDITOR_SETTING_BASIC(Variant::STRING, PROPERTY_HINT_ENUM, "interface/theme/color_preset", "Zex Velvet", "Zex Velvet,Default,Breeze Dark,Godot 2,Godot 3,Gray,Light,Solarized (Dark),Solarized (Light),Black (OLED),Custom")
-	EDITOR_SETTING_BASIC(Variant::STRING, PROPERTY_HINT_ENUM, "interface/theme/spacing_preset", "Spacious", "Compact,Default,Spacious,Custom")
+	// Zex mobile fit: Compact spacing by default on Android phones so dialogs fit; desktop keeps Spacious.
+	EDITOR_SETTING_BASIC(Variant::STRING, PROPERTY_HINT_ENUM, "interface/theme/spacing_preset", is_android_editor ? "Compact" : "Spacious", "Compact,Default,Spacious,Custom")
 	EDITOR_SETTING(Variant::INT, PROPERTY_HINT_ENUM, "interface/theme/icon_and_font_color", 0, "Auto,Dark,Light")
 	EDITOR_SETTING_BASIC(Variant::COLOR, PROPERTY_HINT_NONE, "interface/theme/base_color", Color(0.102, 0.02, 0.031), "")
 	EDITOR_SETTING_BASIC(Variant::COLOR, PROPERTY_HINT_NONE, "interface/theme/accent_color", Color(0.898, 0.22, 0.231), "")
@@ -1279,6 +1285,38 @@ void EditorSettings::_handle_setting_compatibility() {
 	erase("text_editor/theme/line_spacing"); // See GH-106137.
 	erase("interface/editors/show_scene_tree_root_selection");
 	erase("asset_library/available_urls"); // Workaround bugged settings treating the previous default as a modified value (see GH-118755).
+
+	// Zex: saved settings mein purana default source reh gaya ho to use
+	// Sketchfab se badal do, warna Source dropdown mein purana naam
+	// dikhega aur tab usi par verify request bhejega. User ke apne
+	// custom source waise ke waise rehte hain. (Bare "godotengine"
+	// check hai, pura URL nahi, taaki branding script is line ko
+	// build time par badal na de.)
+	if (has_setting("asset_store/available_urls")) {
+		const Dictionary urls = get_setting("asset_store/available_urls");
+		Dictionary cleaned;
+		bool changed = false;
+		for (const KeyValue<Variant, Variant> &kv : urls) {
+			const String name = kv.key;
+			const String url = kv.value;
+			if (url.contains("godotengine") || name.contains("Godot")) {
+				changed = true;
+				continue;
+			}
+			cleaned[name] = url;
+		}
+		if (changed) {
+			if (!cleaned.has("Zex Asset Store (Sketchfab)")) {
+				Dictionary with_sketchfab;
+				with_sketchfab["Zex Asset Store (Sketchfab)"] = "https://sketchfab.com/";
+				for (const KeyValue<Variant, Variant> &kv : cleaned) {
+					with_sketchfab[kv.key] = kv.value;
+				}
+				cleaned = with_sketchfab;
+			}
+			set_setting("asset_store/available_urls", cleaned);
+		}
+	}
 
 	// Handle renamed settings.
 	_rename_setting("interface/editor/editor_language", "interface/editor/localization/editor_language");
@@ -1995,8 +2033,24 @@ float EditorSettings::get_auto_display_scale() {
 	}
 #endif
 
-#if defined(MACOS_ENABLED) || defined(ANDROID_ENABLED)
+#if defined(MACOS_ENABLED)
 	return DisplayServer::get_singleton()->screen_get_max_scale();
+#elif defined(ANDROID_ENABLED)
+	// Zex mobile fit: phone DPI scale (often 2.5x+) makes the editor overflow a
+	// landscape phone (Create button below the screen, docks half off-screen).
+	// Cap the auto scale so the smallest screen dimension is at least ~640
+	// logical pixels tall/wide. Tablets with a large smallest dimension keep
+	// their native scale. Only affects the "Auto" display scale default;
+	// a user-chosen scale in Editor Settings is untouched, desktop unaffected.
+	const float max_scale = DisplayServer::get_singleton()->screen_get_max_scale();
+	const int screen = DisplayServer::get_singleton()->window_get_current_screen();
+	const Vector2i screen_size = DisplayServer::get_singleton()->screen_get_size(screen);
+	if (screen_size == Vector2i()) {
+		return MIN(max_scale, 1.5f);
+	}
+	const int smallest_dimension = MIN(screen_size.x, screen_size.y);
+	const float fit_scale = float(smallest_dimension) / 640.0f;
+	return MAX(0.75f, MIN(max_scale, fit_scale));
 #else
 	const int screen = DisplayServer::get_singleton()->window_get_current_screen();
 

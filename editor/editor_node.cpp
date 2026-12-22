@@ -150,8 +150,10 @@
 #include "editor/translations/editor_translation_parser.h"
 #include "editor/translations/packed_scene_translation_parser_plugin.h"
 #include "editor/version_control/version_control_editor_plugin.h"
+#include "editor/zex_builtin_plugins.h"
 #include "main/main.h"
 #include "scene/2d/node_2d.h"
+#include "scene/animation/tween.h" // Zex: animated UI fade-in.
 #include "scene/3d/bone_attachment_3d.h"
 #include "scene/animation/animation_tree.h"
 #include "scene/gui/color_picker.h"
@@ -1014,9 +1016,10 @@ void EditorNode::_notification(int p_what) {
 
 			// Save the project after opening to mark it as last modified, except in headless mode.
 			// Also use this opportunity to ensure default settings are applied to new projects created from the command line
-			// using `touch project.godot`.
+			// using `touch project.zex` (or `touch project.godot`).
 			if (DisplayServer::get_singleton()->window_can_draw()) {
-				const String project_settings_path = ProjectSettings::get_singleton()->get_resource_path().path_join("project.godot");
+				// Zex Engine: project.zex for new projects, project.godot for old ones.
+				const String project_settings_path = ProjectSettings::get_singleton()->get_project_settings_path();
 				// Check the file's size in bytes as an optimization. If it's under 10 bytes, the file is assumed to be empty.
 				if (FileAccess::get_size(project_settings_path) < 10) {
 					const HashMap<String, Variant> initial_settings = get_initial_settings();
@@ -1028,6 +1031,15 @@ void EditorNode::_notification(int p_what) {
 			}
 
 			_titlebar_resized();
+
+			// Zex animated UI: fade the whole editor in on open instead of a hard cut.
+			if (gui_base && gui_base->is_inside_tree()) {
+				gui_base->set_modulate(Color(1, 1, 1, 0));
+				Ref<Tween> fade_tween = gui_base->create_tween();
+				fade_tween->set_trans(Tween::TRANS_CUBIC);
+				fade_tween->set_ease(Tween::EASE_OUT);
+				fade_tween->tween_property(gui_base, NodePath("modulate"), Color(1, 1, 1, 1), 0.45);
+			}
 
 			// Set up a theme context for the 2D preview viewport using the stored preview theme.
 			CanvasItemEditor::ThemePreviewMode theme_preview_mode = (CanvasItemEditor::ThemePreviewMode)(int)EditorSettings::get_singleton()->get_project_metadata("2d_editor", "theme_preview", CanvasItemEditor::THEME_PREVIEW_PROJECT);
@@ -1229,6 +1241,37 @@ void EditorNode::_execute_upgrades() {
 
 void EditorNode::init_plugins() {
 	_initializing_plugins = true;
+
+	// Zex Engine: built-in plugins (Z Block Scripting, Zex AI Agent,
+	// Zex Touch Controls) install themselves into a project the first time
+	// it is opened, and are enabled immediately, so they are visible in the
+	// editor without a manual Project Settings > Plugins step. This runs
+	// once per project: after the marker setting is saved, disabling or
+	// deleting a built-in plugin is respected and never undone here.
+	if (!Engine::get_singleton()->is_recovery_mode_hint() && !ProjectSettings::get_singleton()->has_setting(ZEX_BUILTIN_PLUGINS_INSTALLED_SETTING)) {
+		PackedStringArray builtin_plugin_paths;
+		const bool builtin_plugins_complete = zex_install_builtin_plugins(ProjectSettings::get_singleton()->get_resource_path(), builtin_plugin_paths);
+		if (!builtin_plugin_paths.is_empty()) {
+			PackedStringArray enabled_plugins;
+			if (ProjectSettings::get_singleton()->has_setting("editor_plugins/enabled")) {
+				enabled_plugins = GLOBAL_GET("editor_plugins/enabled");
+			}
+			for (const String &builtin_plugin_path : builtin_plugin_paths) {
+				if (!enabled_plugins.has(builtin_plugin_path)) {
+					enabled_plugins.push_back(builtin_plugin_path);
+				}
+			}
+			enabled_plugins.sort();
+			ProjectSettings::get_singleton()->set_setting("editor_plugins/enabled", enabled_plugins);
+		}
+		if (builtin_plugins_complete) {
+			ProjectSettings::get_singleton()->set_setting(ZEX_BUILTIN_PLUGINS_INSTALLED_SETTING, true);
+		}
+		// Persist now (to project.zex or project.godot, whichever the project
+		// uses); _update_addon_config() is suppressed while initializing.
+		ProjectSettings::get_singleton()->save();
+	}
+
 	Vector<String> addons;
 	if (ProjectSettings::get_singleton()->has_setting("editor_plugins/enabled")) {
 		addons = GLOBAL_GET("editor_plugins/enabled");
@@ -1577,10 +1620,11 @@ void EditorNode::_scan_external_changes() {
 		}
 	}
 
-	String project_settings_path = ProjectSettings::get_singleton()->get_resource_path().path_join("project.godot");
+	// Zex Engine: watch project.zex or project.godot, whichever this project uses.
+	String project_settings_path = ProjectSettings::get_singleton()->get_project_settings_path();
 	if (FileAccess::get_modified_time(project_settings_path) > ProjectSettings::get_singleton()->get_last_saved_time()) {
 		TreeItem *ti = disk_changed_list->create_item(r);
-		ti->set_text(0, "project.godot");
+		ti->set_text(0, project_settings_path.get_file());
 		need_reload = true;
 		disk_changed_project = true;
 	}
@@ -9192,7 +9236,13 @@ EditorNode::EditorNode() {
 	editor_dock_manager->add_dock(history_dock);
 
 	// Add some offsets to make LEFT_R and RIGHT_L docks wider than minsize.
+	// Zex mobile fit: narrower default docks on Android so side panels do not
+	// push half off a landscape phone screen. Desktop keeps 280.
+#ifdef ANDROID_ENABLED
+	const int dock_hsize = 200;
+#else
 	const int dock_hsize = 280;
+#endif
 	// By default there is only 3 visible, so set 2 split offsets for them.
 	const int dock_hsize_scaled = dock_hsize * EDSCALE;
 	main_hsplit->set_split_offsets({ dock_hsize_scaled, -dock_hsize_scaled });
@@ -9232,8 +9282,14 @@ EditorNode::EditorNode() {
 
 	{
 		Dictionary offsets;
+#ifdef ANDROID_ENABLED
+		// Zex mobile fit: shorter bottom panel defaults on phones.
+		offsets["Audio"] = -320;
+		offsets["Output"] = -200;
+#else
 		offsets["Audio"] = -450;
 		offsets["Output"] = -270;
+#endif
 		default_layout->set_value(EDITOR_NODE_CONFIG_SECTION, "bottom_panel_offsets", offsets);
 	}
 

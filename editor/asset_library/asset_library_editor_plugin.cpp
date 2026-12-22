@@ -1145,6 +1145,9 @@ void EditorAssetLibrary::_update_repository_options() {
 		repository->set_item_metadata(i, kv.value);
 		i++;
 	}
+	if (repository->get_item_count() > 0 && repository->get_selected() < 0) {
+		repository->select(0);
+	}
 }
 
 void EditorAssetLibrary::shortcut_input(const Ref<InputEvent> &p_event) {
@@ -1423,7 +1426,15 @@ void EditorAssetLibrary::_request_image(ObjectID p_for, int p_asset_id, const St
 }
 
 void EditorAssetLibrary::_repository_changed(int p_repository_id) {
-	_set_library_message(TTRC("Loading..."));
+	if (repository->get_item_count() == 0) {
+		host = "";
+	} else {
+		if (p_repository_id < 0 || p_repository_id >= repository->get_item_count()) {
+			p_repository_id = 0;
+		}
+		repository->select(p_repository_id);
+		host = repository->get_item_metadata(p_repository_id);
+	}
 
 	if (asset_items) {
 		memdelete(asset_items);
@@ -1443,8 +1454,18 @@ void EditorAssetLibrary::_repository_changed(int p_repository_id) {
 	filter->set_editable(false);
 	sort->set_disabled(true);
 	categories->set_disabled(true);
+	licenses->set_disabled(true);
 
-	host = repository->get_item_metadata(p_repository_id);
+	// Sketchfab ka koi asset-library API nahi hai, isliye usse verify
+	// request bhejne par sirf "Failed to verify repository / return
+	// code: 202" wala error aata tha. Sketchfab source par request
+	// bhejna hi band: seedha browser wala sandesh dikhao.
+	if (_is_sketchfab_source()) {
+		_show_sketchfab_message();
+		return;
+	}
+
+	_set_library_message(TTRC("Loading..."));
 	_api_request("", REQUESTING_CHECK);
 }
 
@@ -1476,6 +1497,11 @@ void EditorAssetLibrary::_licenses_popup_hide() {
 
 void EditorAssetLibrary::_search(int p_page) {
 	ERR_FAIL_COND(p_page <= 0);
+
+	if (_is_sketchfab_source()) {
+		_show_sketchfab_message();
+		return;
+	}
 
 	String search = filter->get_text().to_lower();
 	String args = "?query=" + search.uri_encode();
@@ -1514,7 +1540,11 @@ void EditorAssetLibrary::_search(int p_page) {
 }
 
 void EditorAssetLibrary::_request_current_config() {
-	_repository_changed(repository->get_selected());
+	if (repository->get_item_count() == 0) {
+		_repository_changed(0);
+		return;
+	}
+	_repository_changed(MAX(0, repository->get_selected()));
 }
 
 HBoxContainer *EditorAssetLibrary::_make_pages(int p_page, int p_page_count, int p_page_len, int p_total_items, int p_current_items) {
@@ -1617,6 +1647,11 @@ void EditorAssetLibrary::_update_button_icon(Button *p_button, const StringName 
 }
 
 void EditorAssetLibrary::_api_request(const String &p_request, RequestType p_request_type, bool p_is_parallel) {
+	if (_is_sketchfab_source()) {
+		_show_sketchfab_message();
+		return;
+	}
+
 	if (!p_is_parallel) {
 		if ((RequestType)request->get_meta("requesting") != REQUESTING_NONE) {
 			request->cancel_request();
@@ -1646,6 +1681,18 @@ void EditorAssetLibrary::_api_request(const String &p_request, RequestType p_req
 }
 
 void EditorAssetLibrary::_http_request_completed(int p_status, int p_code, const PackedStringArray &headers, const PackedByteArray &p_data, HTTPRequest *p_requester) {
+	if (_is_sketchfab_source()) {
+		// Source Sketchfab hai (ya beech mein badal gaya): purani
+		// request ka result error bankar nahi dikhna chahiye.
+		if (p_requester != request) {
+			p_requester->queue_free();
+		} else {
+			library_scroll->set_modulate(Color(1, 1, 1));
+		}
+		_show_sketchfab_message();
+		return;
+	}
+
 	String str = String::utf8((const char *)p_data.ptr(), (int)p_data.size());
 	bool error_abort = true;
 
@@ -2110,6 +2157,38 @@ void EditorAssetLibrary::_open_sketchfab() {
 	OS::get_singleton()->shell_open("https://sketchfab.com/");
 }
 
+bool EditorAssetLibrary::_is_sketchfab_source() const {
+	// Khaali source bhi yahi maana jata hai: koi verify request nahi
+	// jayegi, tab error ki jagah Sketchfab wala sandesh dikhayega.
+	// User settings mein apna asli asset-library URL daale to wo
+	// pehle jaisa hi chalega.
+	return host.is_empty() || host.contains("sketchfab.com");
+}
+
+void EditorAssetLibrary::_show_sketchfab_message() {
+	initial_loading = false;
+
+	if (request && (RequestType)request->get_meta("requesting") != REQUESTING_NONE) {
+		request->cancel_request();
+	}
+	if (library_scroll) {
+		library_scroll->set_modulate(Color(1, 1, 1));
+	}
+	if (error_hb) {
+		error_hb->hide();
+	}
+
+	filter->set_editable(false);
+	sort->set_disabled(true);
+	categories->set_disabled(true);
+	licenses->set_disabled(true);
+
+	const String message = templates_only
+			? String(TTRC("Sketchfab models open in your browser.\n\nDownload a model from Sketchfab,\nthen import it into your project from the Zex Asset Store tab."))
+			: String(TTRC("Sketchfab models open in your browser.\n\nPick a model on Sketchfab and download it,\nthen bring it into your project with Import..."));
+	_set_library_message_with_action(message, TTRC("Open Sketchfab"), callable_mp(this, &EditorAssetLibrary::_open_sketchfab));
+}
+
 void EditorAssetLibrary::_bind_methods() {
 	ADD_SIGNAL(MethodInfo("install_asset", PropertyInfo(Variant::STRING, "zip_path"), PropertyInfo(Variant::STRING, "name")));
 }
@@ -2256,7 +2335,10 @@ EditorAssetLibrary::EditorAssetLibrary(bool p_templates_only) {
 	library_message->set_horizontal_alignment(HORIZONTAL_ALIGNMENT_CENTER);
 	library_message_box->add_child(library_message);
 
+	library_message_box->add_theme_constant_override("separation", 12 * EDSCALE);
+
 	library_message_button = memnew(Button);
+	library_message_button->set_custom_minimum_size(Size2(220 * EDSCALE, 44 * EDSCALE));
 	library_message_button->set_h_size_flags(SIZE_SHRINK_CENTER);
 	library_message_button->set_theme_type_variation("PanelBackgroundButton");
 	library_message_box->add_child(library_message_button);
